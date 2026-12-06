@@ -1,7 +1,7 @@
 import type { Product } from "@/lib/types/product";
 
 export async function getProduct(): Promise<Product[]> {
-  const res = await fetch("/api/product", {
+  const res = await fetch("/api/neon/product", {
     method: "GET",
     headers: { "Content-Type": "application/json" },
   });
@@ -12,7 +12,7 @@ export async function getProduct(): Promise<Product[]> {
 }
 
 export async function getProductById(id: number): Promise<Product> {
-  const res = await fetch(`/api/product/${id}`, {
+  const res = await fetch(`/api/neon/product/${id}`, {
     method: "GET",
     headers: { "Content-Type": "application/json" },
   });
@@ -30,7 +30,7 @@ export async function getProductsByCategory(
     excludeProductId === undefined
       ? ""
       : `?${new URLSearchParams({ exclude: String(excludeProductId) }).toString()}`;
-  const res = await fetch(`/api/product/category/${categoryId}${query}`, {
+  const res = await fetch(`/api/neon/product/category/${categoryId}${query}`, {
     method: "GET",
     headers: { "Content-Type": "application/json" },
   });

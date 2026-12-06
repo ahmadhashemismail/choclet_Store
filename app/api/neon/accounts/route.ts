@@ -1,11 +1,11 @@
 import {pool} from "@/lib/db"
 import {NextResponse} from "next/server"
 
-export async function GETAccounts() {
+export async function GET() {
 
     try {
         const res = await pool.query(
-            "SELECT email FROM accouts ORDER BY id "
+            "SELECT * FROM accounts ORDER BY id "
         );
         return NextResponse.json(res.rows, { status: 200 });
     } catch (error) {

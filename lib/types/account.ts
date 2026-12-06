@@ -1,5 +1,8 @@
+
 export interface account{
     id:number
+    name:string
     email:string
-    password:string|null
+    imageUrl:string|null
+
 }

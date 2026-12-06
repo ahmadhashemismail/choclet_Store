@@ -1,5 +1,5 @@
 export async function DELETE(id: number) {
-  const res = await fetch(`/api/accounts/${id}`, {
+  const res = await fetch(`/api/neon/accounts/${id}`, {
     method: "DELETE",
     headers: { "Content-Type": "application/json" },
   });

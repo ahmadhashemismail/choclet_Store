@@ -262,6 +262,9 @@ async function removeFromCart(item: Product) {
             <strong>${orderTotal.toFixed(2)}</strong>
           </div>
           <p className="cart-summary__note">Free returns within 14 days on unopened items.</p>
+          <Link className="cart-button" href="/Checkout">
+            Continue to delivery
+          </Link>
         </aside>
       </section>
 
@@ -269,7 +272,7 @@ async function removeFromCart(item: Product) {
         {!loading && !error && cartitem.length > 0 && (
           <Link
             className="cart-button cart-mobile-checkout"
-            href="/checkout"
+            href="/Checkout"
           >
             <span>Checkout</span>
             <strong>${orderTotal.toFixed(2)}</strong>

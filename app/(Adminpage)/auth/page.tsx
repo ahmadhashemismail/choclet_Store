@@ -1,69 +1,536 @@
-import { SignIn, SignUpButton } from "@clerk/nextjs";
+"use client";
+
+import { Suspense, useState } from "react";
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+// This page uses Clerk's resource-based custom flow API (create/attempt methods).
+import { useSignIn, useSignUp } from "@clerk/nextjs/legacy";
 
-export default function AuthPage() {
+// Exact 12-block chocolate palette from the reference design
+const CHOCOLATE_PALETTE = [
+  "#bd6228", "#8c4422", "#bd6228", "#ca6e33",
+  "#ca6e33", "#ba6027", "#e5b07e", "#e5b07e",
+  "#e5b07e", "#4a3329", "#4a3329", "#4a3329",
+];
+
+function AuthForm() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const initialMode = searchParams.get("mode") === "signup" ? "signup" : "signin";
+
+  const { isLoaded: isSignInLoaded, signIn, setActive: setSignInActive } = useSignIn();
+  const { isLoaded: isSignUpLoaded, signUp, setActive: setSignUpActive } = useSignUp();
+
+  const [mode, setMode] = useState<"signin" | "signup" | "forgot">(initialMode);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [keepSignedIn, setKeepSignedIn] = useState(true);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [verificationCode, setVerificationCode] = useState("");
+  const [verifying, setVerifying] = useState(false);
+
+  const redirectUrl = searchParams.get("redirect_url") || "/";
+
+  // Handle Sign In submission
+  const handleSignIn = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!email || !password) {
+      setError("Please fill in both email and password.");
+      return;
+    }
+
+    if (!isSignInLoaded || !signIn) {
+      router.push(redirectUrl);
+      return;
+    }
+
+    setLoading(true);
+    setError(null);
+
+    try {
+      const result = await signIn.create({
+        identifier: email,
+        password,
+      });
+
+      if (result.status === "complete") {
+        await setSignInActive({ session: result.createdSessionId });
+        router.push(redirectUrl);
+      } else if (result.status === "needs_first_factor" || result.status === "needs_second_factor") {
+        setVerifying(true);
+        setSuccessMessage("Please check your email for a verification code.");
+      } else {
+        setError(`Status: ${result.status}. Please check your account.`);
+      }
+    } catch (err: unknown) {
+      const clerkErr = err as { errors?: Array<{ longMessage?: string; message?: string }> };
+      const message =
+        clerkErr?.errors?.[0]?.longMessage ||
+        clerkErr?.errors?.[0]?.message ||
+        "Invalid email or password. Please try again.";
+      setError(message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Handle Sign Up submission
+  const handleSignUp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!email || !password) {
+      setError("Please enter your email and a password.");
+      return;
+    }
+
+    if (!isSignUpLoaded || !signUp) {
+      router.push(redirectUrl);
+      return;
+    }
+
+    setLoading(true);
+    setError(null);
+
+    try {
+      await signUp.create({
+        emailAddress: email,
+        password,
+      });
+
+      await signUp.prepareEmailAddressVerification({ strategy: "email_code" });
+      setVerifying(true);
+      setSuccessMessage("A verification code has been sent to your email.");
+    } catch (err: unknown) {
+      const clerkErr = err as { errors?: Array<{ longMessage?: string; message?: string }> };
+      const message =
+        clerkErr?.errors?.[0]?.longMessage ||
+        clerkErr?.errors?.[0]?.message ||
+        "Could not create account. Please check your details.";
+      setError(message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Handle Verification Code confirmation
+  const handleVerifyCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!verificationCode) {
+      setError("Please enter the verification code.");
+      return;
+    }
+
+    setLoading(true);
+    setError(null);
+
+    try {
+      if (mode === "signup" && signUp) {
+        const result = await signUp.attemptEmailAddressVerification({
+          code: verificationCode,
+        });
+        if (result.status === "complete") {
+          await setSignUpActive({ session: result.createdSessionId });
+          router.push(redirectUrl);
+        }
+      } else if (signIn) {
+        const result = await signIn.attemptFirstFactor({
+          strategy: "email_code",
+          code: verificationCode,
+        });
+        if (result.status === "complete") {
+          await setSignInActive({ session: result.createdSessionId });
+          router.push(redirectUrl);
+        }
+      }
+    } catch (err: unknown) {
+      const clerkErr = err as { errors?: Array<{ longMessage?: string; message?: string }> };
+      setError(clerkErr?.errors?.[0]?.message || "Invalid verification code.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Handle Forgot Password
+  const handleForgotPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!email) {
+      setError("Please enter your email address to reset your password.");
+      return;
+    }
+
+    if (!signIn) return;
+    setLoading(true);
+    setError(null);
+
+    try {
+      await signIn.create({
+        strategy: "reset_password_email_code",
+        identifier: email,
+      });
+      setVerifying(true);
+      setSuccessMessage("Password reset code sent to your email.");
+    } catch (err: unknown) {
+      const clerkErr = err as { errors?: Array<{ longMessage?: string; message?: string }> };
+      setError(clerkErr?.errors?.[0]?.message || "Failed to send reset code.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleGoogleSignIn = async () => {
+    if (!isSignInLoaded || !signIn) return;
+    setLoading(true);
+    setError(null);
+    try {
+      await signIn.authenticateWithRedirect({
+        strategy: "oauth_google",
+        redirectUrl: "/auth/sso-callback",
+        redirectUrlComplete: redirectUrl,
+      });
+    } catch (err: unknown) {
+      const clerkErr = err as { errors?: Array<{ longMessage?: string; message?: string }> };
+      setError(
+        clerkErr?.errors?.[0]?.longMessage ||
+          clerkErr?.errors?.[0]?.message ||
+          "Could not sign in with Google. Please try again."
+      );
+      setLoading(false);
+    }
+  };
+
   return (
-    <main className="auth-page">
-      <section className="auth-story" aria-label="Cacao and Co.">
-        <Link className="auth-brand" href="/">Cacao &amp; Co.</Link>
+    <main className="cacao-auth-page">
+      {/* Left Column: Branding, Chocolate Grid, Story */}
+      <section className="cacao-auth-brand-panel" aria-label="Cacao & Co.">
+        <Link className="cacao-auth-brand-name" href="/">
+          Cacao &amp; Co.
+        </Link>
 
-        <div className="auth-story__content">
-          <div className="auth-chocolate" aria-hidden="true">
-            {Array.from({ length: 12 }, (_, index) => (
-              <span key={index} />
+        <div className="cacao-auth-brand-middle">
+          <div className="cacao-auth-chocolate-grid" aria-hidden="true">
+            {CHOCOLATE_PALETTE.map((color, index) => (
+              <span
+                key={index}
+                className="cacao-auth-chocolate-piece"
+                style={{ backgroundColor: color }}
+              />
             ))}
           </div>
-          <h1>Good chocolate is<br />worth the wait.</h1>
-          <p>Sign in to track your orders, save your favourite bars<br className="auth-desktop-break" /> and check out faster.</p>
         </div>
-      </section>
 
-      <section className="auth-panel" aria-label="Sign in to your account">
-        <div className="auth-panel__inner">
-          <header className="auth-heading">
-            <h2>Welcome back</h2>
-            <p>Sign in to your account to continue.</p>
-          </header>
-
-          <SignIn
-            routing="hash"
-            forceRedirectUrl="/"
-            withSignUp={false}
-            appearance={{
-              variables: {
-                colorBackground: "#fbf4eb",
-                colorInput: "#fffdfa",
-                colorPrimary: "#321a14",
-                colorText: "#25150f",
-                colorTextSecondary: "#765d50",
-                borderRadius: "12px",
-              },
-              elements: {
-                rootBox: "auth-clerk-root",
-                cardBox: "auth-clerk-card-box",
-                card: "auth-clerk-card",
-                header: "auth-clerk-hidden",
-                footer: "auth-clerk-hidden",
-                formFieldLabel: "auth-clerk-label",
-                formFieldInput: "auth-clerk-input",
-                formButtonPrimary: "auth-clerk-submit",
-                formFieldAction: "auth-clerk-action",
-                identityPreview: "auth-clerk-preview",
-                dividerRow: "auth-clerk-divider",
-                socialButtons: "auth-clerk-socials",
-              },
-            }}
-          />
-
-          <div className="auth-or" aria-hidden="true"><span>or</span></div>
-          <Link className="auth-guest" href="/">Continue as guest</Link>
-          <p className="auth-signup">
-            New here? <SignUpButton mode="modal" forceRedirectUrl="/">
-              <button type="button">Create an account</button>
-            </SignUpButton>
+        <div className="cacao-auth-brand-footer">
+          <h1 className="cacao-auth-headline">
+            Good chocolate is
+            <br />
+            worth the wait.
+          </h1>
+          <p className="cacao-auth-subtext">
+            Sign in to track your orders, save your favourite bars and check out faster.
           </p>
         </div>
       </section>
+
+      {/* Right Column: Authentication Card matching the reference design */}
+      <section className="cacao-auth-form-panel" aria-label="Authentication form">
+        <div className="cacao-auth-card">
+          {/* Header */}
+          <h2 className="cacao-auth-heading">
+            {mode === "signin"
+              ? "Welcome back"
+              : mode === "signup"
+              ? "Create account"
+              : "Reset password"}
+          </h2>
+          <p className="cacao-auth-subheading">
+            {mode === "signin"
+              ? "Sign in to your account to continue."
+              : mode === "signup"
+              ? "Create your account to start ordering."
+              : "Enter your email to receive a recovery code."}
+          </p>
+
+          {/* Feedback messages */}
+          {error && (
+            <div className="cacao-auth-alert cacao-auth-alert--error" role="alert">
+              {error}
+            </div>
+          )}
+          {successMessage && (
+            <div className="cacao-auth-alert cacao-auth-alert--success" role="status">
+              {successMessage}
+            </div>
+          )}
+
+          {verifying ? (
+            /* Verification code view */
+            <form onSubmit={handleVerifyCode}>
+              <div className="cacao-auth-field">
+                <label className="cacao-auth-label" htmlFor="code">
+                  Verification Code
+                </label>
+                <input
+                  id="code"
+                  type="text"
+                  className="cacao-auth-input"
+                  placeholder="Enter 6-digit code"
+                  value={verificationCode}
+                  onChange={(e) => setVerificationCode(e.target.value)}
+                  required
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="cacao-auth-submit-btn"
+              >
+                {loading ? "Verifying..." : "Verify & Continue"}
+              </button>
+
+              <button
+                type="button"
+                className="cacao-auth-guest-btn"
+                style={{ marginTop: "12px" }}
+                onClick={() => setVerifying(false)}
+              >
+                Back
+              </button>
+            </form>
+          ) : mode === "forgot" ? (
+            /* Forgot password view */
+            <form onSubmit={handleForgotPassword}>
+              <div className="cacao-auth-field">
+                <label className="cacao-auth-label" htmlFor="reset-email">
+                  Email
+                </label>
+                <input
+                  id="reset-email"
+                  type="email"
+                  className="cacao-auth-input"
+                  placeholder="you@example.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="cacao-auth-submit-btn"
+              >
+                {loading ? "Sending..." : "Send Reset Code"}
+              </button>
+
+              <div className="cacao-auth-divider">
+                <span>or</span>
+              </div>
+
+              <button
+                type="button"
+                className="cacao-auth-guest-btn"
+                onClick={() => {
+                  setMode("signin");
+                  setError(null);
+                }}
+              >
+                Back to Sign in
+              </button>
+            </form>
+          ) : (
+            /* Standard Sign in / Sign up form matching the mockup */
+            <form onSubmit={mode === "signin" ? handleSignIn : handleSignUp}>
+              {/* Email field */}
+              <div className="cacao-auth-field">
+                <label className="cacao-auth-label" htmlFor="auth-email">
+                  Email
+                </label>
+                <input
+                  id="auth-email"
+                  type="email"
+                  autoComplete="email"
+                  className="cacao-auth-input"
+                  placeholder="you@example.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                />
+              </div>
+
+              {/* Password field */}
+              <div className="cacao-auth-field">
+                <div className="cacao-auth-label-row">
+                  <label className="cacao-auth-label" htmlFor="auth-password" style={{ margin: 0 }}>
+                    Password
+                  </label>
+                  {mode === "signin" && (
+                    <button
+                      type="button"
+                      className="cacao-auth-forgot-link"
+                      onClick={() => {
+                        setMode("forgot");
+                        setError(null);
+                      }}
+                    >
+                      Forgot password?
+                    </button>
+                  )}
+                </div>
+
+                <div className="cacao-auth-input-wrapper">
+                  <input
+                    id="auth-password"
+                    type={showPassword ? "text" : "password"}
+                    autoComplete={mode === "signin" ? "current-password" : "new-password"}
+                    className="cacao-auth-input cacao-auth-input--password"
+                    placeholder="Your password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    required
+                  />
+                  <button
+                    type="button"
+                    className="cacao-auth-show-btn"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                  >
+                    {showPassword ? "Hide" : "Show"}
+                  </button>
+                </div>
+              </div>
+
+              {/* Keep me signed in checkbox */}
+              {mode === "signin" && (
+                <div
+                  className="cacao-auth-checkbox-row"
+                  onClick={() => setKeepSignedIn((prev) => !prev)}
+                  role="checkbox"
+                  aria-checked={keepSignedIn}
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === " " || e.key === "Enter") {
+                      e.preventDefault();
+                      setKeepSignedIn((prev) => !prev);
+                    }
+                  }}
+                >
+                  <span
+                    className={`cacao-auth-checkbox ${
+                      keepSignedIn
+                        ? "cacao-auth-checkbox--checked"
+                        : "cacao-auth-checkbox--unchecked"
+                    }`}
+                  >
+                    {keepSignedIn && (
+                      <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+                        <path
+                          d="M2.5 6.2L4.8 8.5L9.5 3.5"
+                          stroke="white"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                      </svg>
+                    )}
+                  </span>
+                  <span className="cacao-auth-checkbox-label">Keep me signed in</span>
+                </div>
+              )}
+
+              {/* Primary action button */}
+              <button
+                type="submit"
+                disabled={loading}
+                className="cacao-auth-submit-btn"
+              >
+                {loading
+                  ? mode === "signin"
+                    ? "Signing in..."
+                    : "Creating account..."
+                  : mode === "signin"
+                  ? "Sign in"
+                  : "Create account"}
+              </button>
+
+              {/* Divider */}
+              <div className="cacao-auth-divider">
+                <span>or</span>
+              </div>
+
+              <button
+                type="button"
+                className="cacao-auth-google-btn"
+                disabled={loading || !isSignInLoaded}
+                onClick={handleGoogleSignIn}
+              >
+                <svg aria-hidden="true" width="18" height="18" viewBox="0 0 48 48">
+                  <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5Z" />
+                  <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.9c-.58 2.96-2.26 5.48-4.74 7.18l7.62 5.91c4.45-4.11 7.2-10.16 7.2-17.56Z" />
+                  <path fill="#FBBC05" d="M10.53 28.59A14.4 14.4 0 0 1 9.75 24c0-1.59.27-3.13.76-4.59l-7.98-6.19A23.9 23.9 0 0 0 0 24c0 3.87.93 7.52 2.56 10.78l7.97-6.19Z" />
+                  <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.9-5.89l-7.62-5.91c-2.12 1.42-4.84 2.3-8.28 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48Z" />
+                </svg>
+                {loading ? "Connecting..." : "Continue with Google"}
+              </button>
+
+              {/* Continue as guest button */}
+              <Link className="cacao-auth-guest-btn" href="/">
+                Continue as guest
+              </Link>
+
+              {/* Footer switch link */}
+              <p className="cacao-auth-footer">
+                {mode === "signin" ? (
+                  <>
+                    New here?{" "}
+                    <button
+                      type="button"
+                      className="cacao-auth-switch-link"
+                      onClick={() => {
+                        setMode("signup");
+                        setError(null);
+                      }}
+                    >
+                      Create an account
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    Already have an account?{" "}
+                    <button
+                      type="button"
+                      className="cacao-auth-switch-link"
+                      onClick={() => {
+                        setMode("signin");
+                        setError(null);
+                      }}
+                    >
+                      Sign in
+                    </button>
+                  </>
+                )}
+              </p>
+            </form>
+          )}
+        </div>
+      </section>
     </main>
+  );
+}
+
+export default function AuthPage() {
+  return (
+    <Suspense
+      fallback={
+        <main className="cacao-auth-page" style={{ alignItems: "center", justifyContent: "center" }}>
+          <div style={{ color: "#20120b", fontFamily: "Georgia, serif", fontSize: "18px" }}>
+            Loading Cacao &amp; Co...
+          </div>
+        </main>
+      }
+    >
+      <AuthForm />
+    </Suspense>
   );
 }

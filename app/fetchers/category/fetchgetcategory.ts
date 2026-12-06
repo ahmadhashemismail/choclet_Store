@@ -1,7 +1,7 @@
 import type { Category } from "@/lib/types/category";
 
 export async function GetCategory(): Promise<Category[]> {
-  const res = await fetch("/api/category", {
+  const res = await fetch("/api/neon/category", {
     method: "GET",
     cache: "no-store",
   });

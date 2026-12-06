@@ -1,7 +1,7 @@
 import type { Cart } from "@/lib/types/Cart";
 
 export async function getFavoriteProduct() {
-  const res = await fetch("/api/favorite", {
+  const res = await fetch("/api/neon/favorite", {
     method: "GET",
     headers: { "Content-Type": "application/json" },
   });
@@ -12,7 +12,7 @@ export async function getFavoriteProduct() {
 }
 
 export async function addFavoriteProduct(productId: number): Promise<void> {
-  const res = await fetch("/api/favorite/add_Favorite_Product", {
+  const res = await fetch("/api/neon/favorite/add_Favorite_Product", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ product_id: productId }),
@@ -25,7 +25,7 @@ export async function addFavoriteProduct(productId: number): Promise<void> {
 }
 
 export async function removeFavoriteProduct(productId: number): Promise<void> {
-  const res = await fetch("/api/favorite", {
+  const res = await fetch("/api/neon/favorite", {
     method: "DELETE",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ product_id: productId }),

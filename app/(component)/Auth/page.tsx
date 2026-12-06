@@ -1,5 +1,7 @@
-import { Show, SignInButton, SignUpButton, UserButton } from "@clerk/nextjs";
+import { Show, UserButton } from "@clerk/nextjs";
 import { Suspense } from "react";
+import Link from "next/link";
+import ClerkNameSync from "./ClerkNameSync";
 
 export default function Authantication() {
   return (
@@ -14,18 +16,21 @@ export default function Authantication() {
         }
       >
         <Show when="signed-out">
-          <SignInButton mode="modal" forceRedirectUrl="/">
-            <button type="button" className="storefront-auth__button storefront-auth__button--quiet">
-              Sign in
-            </button>
-          </SignInButton>
-          <SignUpButton mode="modal" forceRedirectUrl="/">
-            <button type="button" className="storefront-auth__button storefront-auth__button--primary">
-              Create account
-            </button>
-          </SignUpButton>
+          <Link
+            href="/auth"
+            className="storefront-auth__button storefront-auth__button--quiet"
+          >
+            Sign in
+          </Link>
+          <Link
+            href="/auth?mode=signup"
+            className="storefront-auth__button storefront-auth__button--primary"
+          >
+            Create account
+          </Link>
         </Show>
         <Show when="signed-in">
+          <ClerkNameSync />
           <UserButton
             appearance={{
               elements: {

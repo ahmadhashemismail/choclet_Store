@@ -1,5 +1,5 @@
 export async function GetCartProduct() {
-  const res = await fetch("/api/cart", {
+  const res = await fetch("/api/neon/cart", {
     method: "GET",
     headers: { "Content-Type": "application/json" },
   });
@@ -10,7 +10,7 @@ export async function GetCartProduct() {
 }
 
 export async function AddProductToCart(productId: number): Promise<void> {
-  const res = await fetch("/api/cart/addItemsToCard", {
+  const res = await fetch("/api/neon/cart/addItemsToCard", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ product_id: productId }),
@@ -23,7 +23,7 @@ export async function AddProductToCart(productId: number): Promise<void> {
 }
 
 export async function RemoveProductFromCart(productId: number): Promise<void> {
-  const res = await fetch(`/api/cart/${productId}`, {
+  const res = await fetch(`/api/neon/cart/${productId}`, {
     method: "DELETE",
     headers: { "Content-Type": "application/json" },
   });
