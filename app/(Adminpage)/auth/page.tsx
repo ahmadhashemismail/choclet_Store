@@ -186,7 +186,7 @@ function AuthForm() {
     try {
       await signIn.authenticateWithRedirect({
         strategy: "oauth_google",
-        redirectUrl: "/auth/sso-callback",
+        redirectUrl: "/sso-callback",
         redirectUrlComplete: redirectUrl,
       });
     } catch (err: unknown) {
