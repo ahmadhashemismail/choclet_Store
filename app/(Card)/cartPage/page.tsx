@@ -241,21 +241,6 @@ async function removeFromCart(item: Product) {
             <span>Subtotal</span>
             <strong>${subtotal.toFixed(2)}</strong>
           </div>
-          <div className="cart-summary__row">
-            <span>Shipping</span>
-            <strong>Free</strong>
-          </div>
-          <div className="cart-summary__row">
-            <span>Estimated tax</span>
-            <strong>${estimatedTax.toFixed(2)}</strong>
-          </div>
-          <div className="cart-summary__promo">
-            <span>Promo code</span>
-            <div>
-              <input aria-label="Promo code" placeholder="Enter code" />
-              <button type="button">Apply</button>
-            </div>
-          </div>
           <div className="cart-summary__rule" />
           <div className="cart-summary__total">
             <span>Total</span>

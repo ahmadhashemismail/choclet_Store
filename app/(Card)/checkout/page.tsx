@@ -103,14 +103,6 @@ export default function CheckoutPage() {
               <span>Subtotal</span>
               <strong>${subtotal.toFixed(2)}</strong>
             </div>
-            <div className="cart-summary__row">
-              <span>Shipping</span>
-              <strong>Free</strong>
-            </div>
-            <div className="cart-summary__row">
-              <span>Estimated tax</span>
-              <strong>${estimatedTax.toFixed(2)}</strong>
-            </div>
             <div className="cart-summary__rule" />
             <div className="cart-summary__total">
               <span>Total</span>
