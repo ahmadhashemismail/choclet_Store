@@ -17,8 +17,7 @@ export default function CheckoutPage() {
     (total, item) => total + Number(item.price) * Number(item.quantity || 0),
     0,
   );
-  const estimatedTax = subtotal * 0.08;
-  const orderTotal = subtotal + estimatedTax;
+  const orderTotal = subtotal
 
   useEffect(() => {
     let cancelled = false;
@@ -99,10 +98,6 @@ export default function CheckoutPage() {
         {!loading && !error && cartItems.length > 0 && (
           <aside className="cart-summary cart-summary--open" aria-label="Order totals">
             <h2>Order summary</h2>
-            <div className="cart-summary__row">
-              <span>Subtotal</span>
-              <strong>${subtotal.toFixed(2)}</strong>
-            </div>
             <div className="cart-summary__rule" />
             <div className="cart-summary__total">
               <span>Total</span>
