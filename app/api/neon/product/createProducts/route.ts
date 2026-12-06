@@ -4,7 +4,6 @@ import {pool} from "@/lib/db"
 import {NextResponse} from "next/server"
 
 export async function POST(req: Request) {
-    "use cache "
     const authError = await getAdminApiError();
     if (authError) return authError;
 
