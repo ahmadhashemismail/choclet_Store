@@ -51,7 +51,7 @@ export default function CreateProduct() {
   };
 
   return (
-    <div>
+    <div className="storefront create-product-page">
       <form
         className="store-form"
         action={handleCreateProduct}

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 86" width="64" height="86" role="img" aria-label="Chocolate bar">
+  <rect x="6" y="4" width="24" height="24" rx="3" fill="#6B3A1E" stroke="#3E2210" stroke-width="0.5" />
+  <rect x="34" y="4" width="24" height="24" rx="3" fill="#6B3A1E" stroke="#3E2210" stroke-width="0.5" />
+  <rect x="6" y="32" width="24" height="24" rx="3" fill="#6B3A1E" stroke="#3E2210" stroke-width="0.5" />
+  <rect x="34" y="32" width="24" height="24" rx="3" fill="#6B3A1E" stroke="#3E2210" stroke-width="0.5" />
+  <rect x="10" y="8" width="16" height="16" rx="2" fill="#7E4A28" />
+  <rect x="38" y="8" width="16" height="16" rx="2" fill="#7E4A28" />
+  <rect x="10" y="36" width="16" height="16" rx="2" fill="#7E4A28" />
+  <rect x="38" y="36" width="16" height="16" rx="2" fill="#7E4A28" />
+  <rect x="4" y="52" width="56" height="30" rx="3" fill="#D4A94A" stroke="#9A7424" stroke-width="0.5" />
+  <path d="M4 60 L60 60" stroke="#9A7424" stroke-width="1" fill="none" />
+</svg>

@@ -18,6 +18,14 @@ export default function DeliveryCheckoutPage() {
     loadCheckouts();
   }, []);
 
+  const handleAcceptCheckout = async (formData: FormData) => {
+    const checkoutId = Number(formData.get("checkout_id"));
+    await createDelevaryAction(formData);
+    setCheckouts((currentCheckouts) =>
+      currentCheckouts.filter((checkout) => checkout.id !== checkoutId),
+    );
+  };
+
   return (
     <main className="delivery-page">
       <header className="delivery-page__header">
@@ -58,7 +66,7 @@ export default function DeliveryCheckoutPage() {
                     <td>{Number(checkout.price).toFixed(2)}</td>
                     <td>
                       <div className="delivery-table-actions">
-                        <form action={createDelevaryAction}>
+                        <form action={handleAcceptCheckout}>
                           <input
                             name="checkout_id"
                             type="hidden"

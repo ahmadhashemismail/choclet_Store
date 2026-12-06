@@ -19,6 +19,9 @@ export default function AdminDashboard() {
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [productToDelete, setProductToDelete] = useState<Product | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [deletingProduct, setDeletingProduct] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -69,21 +72,27 @@ export default function AdminDashboard() {
     });
   }, [categories, products, search, selectedCategory]);
 
-  async function handleDelete(product: Product) {
-    if (!window.confirm(`Delete "${product.name}"?`)) return;
+  async function confirmDelete() {
+    if (!productToDelete || deletingProduct) return;
 
+    const product = productToDelete;
+    setDeletingProduct(true);
+    setDeleteError(null);
     try {
       await DELETE(product.id);
       setProducts((current) =>
         current.filter((item) => item.id !== product.id),
       );
       setError(null);
+      setProductToDelete(null);
     } catch (deleteError) {
-      setError(
+      setDeleteError(
         deleteError instanceof Error
           ? deleteError.message
           : "Failed to delete product.",
       );
+    } finally {
+      setDeletingProduct(false);
     }
   }
 
@@ -140,7 +149,7 @@ export default function AdminDashboard() {
                         <td><div className="admin-page__product">{product.image_url ? <Image alt="" className="admin-page__thumbnail" height={44} src={product.image_url} unoptimized width={44} /> : <span aria-hidden="true" className="admin-page__thumbnail admin-page__thumbnail--empty">{product.name.charAt(0).toUpperCase()}</span>}<span>{product.name}</span></div></td>
                         <td>{categories.find((category) => category.id === product.category_id)?.name ?? "Uncategorized"}</td>
                         <td>${Number(product.price).toFixed(2)}</td>
-                        <td><div className="admin-page__row-actions"><Link href={`/${product.id}/updateProduct`}>Edit</Link><button onClick={() => void handleDelete(product)} type="button">Delete</button><Link href={`/${product.id}`}>View</Link></div></td>
+                        <td><div className="admin-page__row-actions"><Link href={`/${product.id}/updateProduct`}>Edit</Link><button onClick={() => { setDeleteError(null); setProductToDelete(product); }} type="button">Delete</button><Link href={`/${product.id}`}>View</Link></div></td>
                       </tr>)}
                       {filteredProducts.length === 0 && <tr><td className="admin-page__empty" colSpan={4}>No products found.</td></tr>}
                     </tbody>
@@ -156,6 +165,58 @@ export default function AdminDashboard() {
             )}
           </section>
       </div>
+      {productToDelete && (
+        <dialog
+          open
+          aria-labelledby="admin-delete-title"
+          aria-modal="true"
+          className="admin-delete-dialog"
+          onCancel={(event) => {
+            event.preventDefault();
+            if (!deletingProduct) setProductToDelete(null);
+          }}
+          onClick={(event) => {
+            if (event.target === event.currentTarget && !deletingProduct) {
+              setProductToDelete(null);
+            }
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Escape" && !deletingProduct) {
+              setProductToDelete(null);
+            }
+          }}
+          role="alertdialog"
+        >
+          <section className="admin-delete-dialog__card">
+            <span className="admin-delete-dialog__icon" aria-hidden="true">!</span>
+            <p className="admin-delete-dialog__eyebrow">Remove from collection</p>
+            <h2 id="admin-delete-title">Delete this product?</h2>
+            <p className="admin-delete-dialog__copy">
+              <strong>{productToDelete.name}</strong> will be permanently removed from your store.
+            </p>
+            {deleteError && <p className="admin-delete-dialog__error" role="alert">{deleteError}</p>}
+            <div className="admin-delete-dialog__actions">
+              <button
+                type="button"
+                className="admin-delete-dialog__cancel"
+                autoFocus
+                disabled={deletingProduct}
+                onClick={() => setProductToDelete(null)}
+              >
+                Keep product
+              </button>
+              <button
+                type="button"
+                className="admin-delete-dialog__confirm"
+                disabled={deletingProduct}
+                onClick={() => void confirmDelete()}
+              >
+                {deletingProduct ? "Deleting..." : "Delete product"}
+              </button>
+            </div>
+          </section>
+        </dialog>
+      )}
     </main>
   );
 }

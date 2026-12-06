@@ -1,7 +1,6 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { isDeliveryOrAdmin } from "@/lib/auth/admin";
 import { getAuthState } from "@/lib/auth/getacountid";
 import { pool } from "@/lib/db";
@@ -55,21 +54,23 @@ export async function createDelevaryAction(formData: FormData) {
 
   const { data: claimedCheckout, error: claimError } = await supabase
     .from("checkout")
-    .update({ accepted: true })
+    .update({ accepted: true, delivary_id: accountId })
     .eq("id", checkoutId)
     .or("accepted.eq.false,accepted.is.null")
     .select("id")
     .maybeSingle();
 
   if (claimError) {
-    throw new Error(`Could not mark checkout as accepted: ${claimError.message}`);
+    throw new Error(
+      `Could not mark checkout as accepted: ${claimError.message}`,
+    );
   }
 
   if (!claimedCheckout) {
     throw new Error("This checkout has already been accepted.");
   }
 
-  const { data, error } = await supabase
+  const { error } = await supabase
     .from("delevary")
     .insert({
       name,
@@ -81,7 +82,7 @@ export async function createDelevaryAction(formData: FormData) {
   if (error) {
     const { error: resetError } = await supabase
       .from("checkout")
-      .update({ accepted: false })
+      .update({ accepted: false, delivary_id: null })
       .eq("id", checkoutId)
       .eq("accepted", true);
 
@@ -95,4 +96,5 @@ export async function createDelevaryAction(formData: FormData) {
   }
 
   revalidatePath("/delivery-checkout");
+  revalidatePath("/delivery-checkout/accepted");
 }

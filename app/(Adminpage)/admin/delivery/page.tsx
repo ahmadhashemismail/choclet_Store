@@ -79,7 +79,7 @@ export default  function DeliveriesPage() {
             
              
               {  deliveries.map((delivery) => (
-                <>
+              
                 <tr key={delivery.id}>
                   <td>{delivery.id}</td>
                   <td>{delivery.name}</td>
@@ -90,10 +90,8 @@ export default  function DeliveriesPage() {
                     </Link>
                   </td>
                 </tr>
-                 <p className="delivery-table-card__footer">
-          Showing {loading || loadError ? 0 : deliveries.length} deliveries
-        </p>
-        </>
+               
+        
                 ))}
               {!loading && !loadError && !deliveries.length && (
                 <tr>
