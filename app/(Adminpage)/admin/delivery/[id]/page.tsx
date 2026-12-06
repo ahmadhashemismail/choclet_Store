@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { auth } from "@clerk/nextjs/server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -5,12 +6,13 @@ import { getAuthState } from "@/lib/auth/getacountid";
 import { pool } from "@/lib/db";
 import { supabaseAdmin } from "@/utils/supabase/admin";
 import DeliveryDetails from "./DeliveryDetails";
+import DelevaryLoader from "@/app/(component)/delevaryloader/page";
 
-export default async function DeliveryPage({
-  params,
-}: {
+type DeliveryPageProps = {
   params: Promise<{ id: string }>;
-}) {
+};
+
+async function DeliveryContent({ params }: DeliveryPageProps) {
   await auth.protect({ unauthenticatedUrl: "/auth" });
 
   const { id: idParam } = await params;
@@ -51,6 +53,10 @@ export default async function DeliveryPage({
     throw new Error(`Could not load checkout: ${checkoutError.message}`);
   }
 
+  return <DeliveryDetails delivery={delivery} checkout={checkout} />;
+}
+
+export default function DeliveryPage({ params }: DeliveryPageProps) {
   return (
     <main className="delivery-page">
       <header className="delivery-page__header">
@@ -59,7 +65,13 @@ export default async function DeliveryPage({
           <p>Delivery details</p>
         </div>
       </header>
-      <DeliveryDetails delivery={delivery} checkout={checkout} />
+      <Suspense
+        fallback={
+         <DelevaryLoader/>
+        }
+      >
+        <DeliveryContent params={params} />
+      </Suspense>
     </main>
   );
 }

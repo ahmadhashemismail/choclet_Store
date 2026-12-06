@@ -6,7 +6,7 @@ import { Suspense } from "react";
 import { isDeliveryOrAdmin } from "@/lib/auth/admin";
 import { supabaseAdmin } from "@/utils/supabase/admin";
 import type { CheckoutItem } from "@/lib/types/checkout";
-
+import DelevaryLoader from "@/app/(component)/delevaryloader/page";
 export default function CustomerOrdersPage({
   params,
 }: {
@@ -15,9 +15,9 @@ export default function CustomerOrdersPage({
   return (
     <Suspense
       fallback={
-        <main className="delivery-page">
-          <p>Loading customer orders...</p>
-        </main>
+
+          <DelevaryLoader/>
+        
       }
     >
       <CustomerOrdersContent params={params} />
