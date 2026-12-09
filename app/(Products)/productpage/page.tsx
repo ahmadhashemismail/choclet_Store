@@ -288,8 +288,7 @@ export default function Product() {
       )}
       <section className="storefront__shop" id="shop">
         <div className="storefront__section-heading storefront__section-heading--light">
-          <span className="storefront__eyebrow">Made for sharing (or not)</span>
-          <h2>Our online store</h2>
+          <h2>Our  store</h2>
         </div>
 
         {error && (
