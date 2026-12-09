@@ -32,7 +32,7 @@ function AuthForm() {
   const [verificationCode, setVerificationCode] = useState("");
   const [verifying, setVerifying] = useState(false);
 
-  const redirectUrl = searchParams.get("redirect_url") || "/";
+  const redirectUrl = searchParams.get("/sso-callback") || "/";
 
   // Handle Sign In submission
   const handleSignIn = async (e: React.FormEvent) => {
