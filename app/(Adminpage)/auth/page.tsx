@@ -3,8 +3,7 @@
 import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-// This page uses Clerk's resource-based custom flow API (create/attempt methods).
-import { useSignIn, useSignUp } from "@clerk/nextjs/legacy";
+import { useAuth, useSignIn, useSignUp } from "@clerk/nextjs";
 
 // Exact 12-block chocolate palette from the reference design
 const CHOCOLATE_PALETTE = [
@@ -13,17 +12,21 @@ const CHOCOLATE_PALETTE = [
   "#e5b07e", "#4a3329", "#4a3329", "#4a3329",
 ];
 
+type VerifyKind = "signup_email" | "signin_mfa" | "reset_password";
+
 function AuthForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const initialMode = searchParams.get("mode") === "signup" ? "signup" : "signin";
 
-  const { isLoaded: isSignInLoaded, signIn, setActive: setSignInActive } = useSignIn();
-  const { isLoaded: isSignUpLoaded, signUp, setActive: setSignUpActive } = useSignUp();
+  const { isLoaded: isAuthLoaded } = useAuth();
+  const { signIn, errors: signInErrors, fetchStatus: signInFetchStatus } = useSignIn();
+  const { signUp, errors: signUpErrors, fetchStatus: signUpFetchStatus } = useSignUp();
 
   const [mode, setMode] = useState<"signin" | "signup" | "forgot">(initialMode);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [keepSignedIn, setKeepSignedIn] = useState(true);
   const [loading, setLoading] = useState(false);
@@ -31,8 +34,39 @@ function AuthForm() {
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [verificationCode, setVerificationCode] = useState("");
   const [verifying, setVerifying] = useState(false);
+  const [verifyKind, setVerifyKind] = useState<VerifyKind>("signup_email");
+  const [needsNewPassword, setNeedsNewPassword] = useState(false);
 
-  const redirectUrl = searchParams.get("/sso-callback") || "/";
+  const rawRedirect = searchParams.get("redirect_url");
+  const redirectUrl =
+    rawRedirect && rawRedirect.startsWith("/") && !rawRedirect.startsWith("//")
+      ? rawRedirect
+      : "/";
+
+  const isBusy =
+    loading || signInFetchStatus === "fetching" || signUpFetchStatus === "fetching";
+
+  const navigateWithDecorate = (decorateUrl: (url: string) => string) => {
+    const destination = decorateUrl(redirectUrl);
+    if (destination.startsWith("http")) {
+      window.location.href = destination;
+      return;
+    }
+    router.push(destination);
+  };
+
+  const hookError =
+    mode === "signup"
+      ? signUpErrors.global?.[0]?.longMessage ||
+        signUpErrors.global?.[0]?.message ||
+        signUpErrors.fields.captcha?.longMessage ||
+        signUpErrors.fields.captcha?.message ||
+        null
+      : signInErrors.global?.[0]?.longMessage ||
+        signInErrors.global?.[0]?.message ||
+        null;
+
+  const displayError = error || hookError;
 
   // Handle Sign In submission
   const handleSignIn = async (e: React.FormEvent) => {
@@ -42,36 +76,60 @@ function AuthForm() {
       return;
     }
 
-    if (!isSignInLoaded || !signIn) {
+    if (!isAuthLoaded) {
       router.push(redirectUrl);
       return;
     }
 
     setLoading(true);
     setError(null);
+    setSuccessMessage(null);
 
     try {
-      const result = await signIn.create({
-        identifier: email,
+      const { error: signInError } = await signIn.password({
+        emailAddress: email,
         password,
       });
 
-      if (result.status === "complete") {
-        await setSignInActive({ session: result.createdSessionId });
-        router.push(redirectUrl);
-      } else if (result.status === "needs_first_factor" || result.status === "needs_second_factor") {
+      if (signInError) {
+        setError(
+          signInError.longMessage ||
+            signInError.message ||
+            "Invalid email or password. Please try again."
+        );
+        return;
+      }
+
+      if (signIn.status === "complete") {
+        const { error: finalizeError } = await signIn.finalize({
+          navigate: ({ decorateUrl }) => navigateWithDecorate(decorateUrl),
+        });
+        if (finalizeError) {
+          setError(
+            finalizeError.longMessage ||
+              finalizeError.message ||
+              "Could not complete sign in."
+          );
+        }
+      } else if (
+        signIn.status === "needs_second_factor" ||
+        signIn.status === "needs_client_trust"
+      ) {
+        const { error: mfaSendError } = await signIn.mfa.sendEmailCode();
+        if (mfaSendError) {
+          setError(
+            mfaSendError.longMessage ||
+              mfaSendError.message ||
+              "Could not send verification code."
+          );
+          return;
+        }
+        setVerifyKind("signin_mfa");
         setVerifying(true);
         setSuccessMessage("Please check your email for a verification code.");
       } else {
-        setError(`Status: ${result.status}. Please check your account.`);
+        setError(`Status: ${signIn.status}. Please check your account.`);
       }
-    } catch (err: unknown) {
-      const clerkErr = err as { errors?: Array<{ longMessage?: string; message?: string }> };
-      const message =
-        clerkErr?.errors?.[0]?.longMessage ||
-        clerkErr?.errors?.[0]?.message ||
-        "Invalid email or password. Please try again.";
-      setError(message);
     } finally {
       setLoading(false);
     }
@@ -85,30 +143,60 @@ function AuthForm() {
       return;
     }
 
-    if (!isSignUpLoaded || !signUp) {
+    if (!isAuthLoaded) {
       router.push(redirectUrl);
       return;
     }
 
     setLoading(true);
     setError(null);
+    setSuccessMessage(null);
 
     try {
-      await signUp.create({
+      const { error: signUpError } = await signUp.password({
         emailAddress: email,
         password,
       });
 
-      await signUp.prepareEmailAddressVerification({ strategy: "email_code" });
-      setVerifying(true);
-      setSuccessMessage("A verification code has been sent to your email.");
-    } catch (err: unknown) {
-      const clerkErr = err as { errors?: Array<{ longMessage?: string; message?: string }> };
-      const message =
-        clerkErr?.errors?.[0]?.longMessage ||
-        clerkErr?.errors?.[0]?.message ||
-        "Could not create account. Please check your details.";
-      setError(message);
+      if (signUpError) {
+        setError(
+          signUpError.longMessage ||
+            signUpError.message ||
+            "Could not create account. Please check your details."
+        );
+        return;
+      }
+
+      if (signUp.status === "complete") {
+        const { error: finalizeError } = await signUp.finalize({
+          navigate: ({ decorateUrl }) => navigateWithDecorate(decorateUrl),
+        });
+        if (finalizeError) {
+          setError(
+            finalizeError.longMessage ||
+              finalizeError.message ||
+              "Could not complete sign up."
+          );
+        }
+        return;
+      }
+
+      if (signUp.unverifiedFields.includes("email_address")) {
+        const { error: sendError } = await signUp.verifications.sendEmailCode();
+        if (sendError) {
+          setError(
+            sendError.longMessage ||
+              sendError.message ||
+              "Could not send verification code."
+          );
+          return;
+        }
+        setVerifyKind("signup_email");
+        setVerifying(true);
+        setSuccessMessage("A verification code has been sent to your email.");
+      } else {
+        setError("Additional verification is required to complete sign up.");
+      }
     } finally {
       setLoading(false);
     }
@@ -124,29 +212,63 @@ function AuthForm() {
 
     setLoading(true);
     setError(null);
+    setSuccessMessage(null);
 
     try {
-      if (mode === "signup" && signUp) {
-        const result = await signUp.attemptEmailAddressVerification({
+      if (verifyKind === "signup_email") {
+        const { error: verifyError } = await signUp.verifications.verifyEmailCode({
           code: verificationCode,
         });
-        if (result.status === "complete") {
-          await setSignUpActive({ session: result.createdSessionId });
-          router.push(redirectUrl);
+        if (verifyError) {
+          setError(verifyError.longMessage || verifyError.message || "Invalid verification code.");
+          return;
         }
-      } else if (signIn) {
-        const result = await signIn.attemptFirstFactor({
-          strategy: "email_code",
+        if (signUp.status === "complete") {
+          const { error: finalizeError } = await signUp.finalize({
+            navigate: ({ decorateUrl }) => navigateWithDecorate(decorateUrl),
+          });
+          if (finalizeError) {
+            setError(
+              finalizeError.longMessage ||
+                finalizeError.message ||
+                "Could not complete sign up."
+            );
+          }
+        }
+      } else if (verifyKind === "signin_mfa") {
+        const { error: verifyError } = await signIn.mfa.verifyEmailCode({
           code: verificationCode,
         });
-        if (result.status === "complete") {
-          await setSignInActive({ session: result.createdSessionId });
-          router.push(redirectUrl);
+        if (verifyError) {
+          setError(verifyError.longMessage || verifyError.message || "Invalid verification code.");
+          return;
+        }
+        if (signIn.status === "complete") {
+          const { error: finalizeError } = await signIn.finalize({
+            navigate: ({ decorateUrl }) => navigateWithDecorate(decorateUrl),
+          });
+          if (finalizeError) {
+            setError(
+              finalizeError.longMessage ||
+                finalizeError.message ||
+                "Could not complete sign in."
+            );
+          }
+        }
+      } else {
+        const { error: verifyError } = await signIn.resetPasswordEmailCode.verifyCode({
+          code: verificationCode,
+        });
+        if (verifyError) {
+          setError(verifyError.longMessage || verifyError.message || "Invalid verification code.");
+          return;
+        }
+        if (signIn.status === "needs_new_password") {
+          setVerifying(false);
+          setNeedsNewPassword(true);
+          setSuccessMessage("Code verified. Please enter your new password.");
         }
       }
-    } catch (err: unknown) {
-      const clerkErr = err as { errors?: Array<{ longMessage?: string; message?: string }> };
-      setError(clerkErr?.errors?.[0]?.message || "Invalid verification code.");
     } finally {
       setLoading(false);
     }
@@ -160,40 +282,92 @@ function AuthForm() {
       return;
     }
 
-    if (!signIn) return;
     setLoading(true);
     setError(null);
+    setSuccessMessage(null);
 
     try {
-      await signIn.create({
-        strategy: "reset_password_email_code",
-        identifier: email,
-      });
+      const { error: createError } = await signIn.create({ identifier: email });
+      if (createError) {
+        setError(createError.longMessage || createError.message || "Failed to locate account.");
+        return;
+      }
+
+      const { error: sendError } = await signIn.resetPasswordEmailCode.sendCode();
+      if (sendError) {
+        setError(sendError.longMessage || sendError.message || "Failed to send reset code.");
+        return;
+      }
+
+      setVerifyKind("reset_password");
       setVerifying(true);
       setSuccessMessage("Password reset code sent to your email.");
-    } catch (err: unknown) {
-      const clerkErr = err as { errors?: Array<{ longMessage?: string; message?: string }> };
-      setError(clerkErr?.errors?.[0]?.message || "Failed to send reset code.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Handle setting new password after reset code verification
+  const handleSetNewPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newPassword) {
+      setError("Please enter a new password.");
+      return;
+    }
+
+    setLoading(true);
+    setError(null);
+    setSuccessMessage(null);
+
+    try {
+      const { error: submitError } = await signIn.resetPasswordEmailCode.submitPassword({
+        password: newPassword,
+      });
+      if (submitError) {
+        setError(submitError.longMessage || submitError.message || "Failed to reset password.");
+        return;
+      }
+      if (signIn.status === "complete") {
+        const { error: finalizeError } = await signIn.finalize({
+          navigate: ({ decorateUrl }) => navigateWithDecorate(decorateUrl),
+        });
+        if (finalizeError) {
+          setError(
+            finalizeError.longMessage ||
+              finalizeError.message ||
+              "Could not complete sign in."
+          );
+        }
+      }
     } finally {
       setLoading(false);
     }
   };
 
   const handleGoogleSignIn = async () => {
-    if (!isSignInLoaded || !signIn) return;
+    if (!isAuthLoaded) return;
     setLoading(true);
     setError(null);
-    try {
-      await signIn.authenticateWithRedirect({
-        strategy: "oauth_google",
-        redirectUrl: "/sso-callback",
-        redirectUrlComplete: redirectUrl,
-      });
-    } catch (err: unknown) {
-      const clerkErr = err as { errors?: Array<{ longMessage?: string; message?: string }> };
+    setSuccessMessage(null);
+
+    const callbackUrl = `/sso-callback?redirect_url=${encodeURIComponent(redirectUrl)}`;
+    const { error: ssoError } =
+      mode === "signup"
+        ? await signUp.sso({
+            strategy: "oauth_google",
+            redirectUrl,
+            redirectCallbackUrl: callbackUrl,
+          })
+        : await signIn.sso({
+            strategy: "oauth_google",
+            redirectUrl,
+            redirectCallbackUrl: callbackUrl,
+          });
+
+    if (ssoError) {
       setError(
-        clerkErr?.errors?.[0]?.longMessage ||
-          clerkErr?.errors?.[0]?.message ||
+        ssoError.longMessage ||
+          ssoError.message ||
           "Could not sign in with Google. Please try again."
       );
       setLoading(false);
@@ -252,9 +426,9 @@ function AuthForm() {
           </p>
 
           {/* Feedback messages */}
-          {error && (
+          {displayError && (
             <div className="cacao-auth-alert cacao-auth-alert--error" role="alert">
-              {error}
+              {displayError}
             </div>
           )}
           {successMessage && (
@@ -283,10 +457,10 @@ function AuthForm() {
 
               <button
                 type="submit"
-                disabled={loading}
+                disabled={isBusy}
                 className="cacao-auth-submit-btn"
               >
-                {loading ? "Verifying..." : "Verify & Continue"}
+                {isBusy ? "Verifying..." : "Verify & Continue"}
               </button>
 
               <button
@@ -296,6 +470,33 @@ function AuthForm() {
                 onClick={() => setVerifying(false)}
               >
                 Back
+              </button>
+            </form>
+          ) : needsNewPassword ? (
+            /* New password view after reset code verification */
+            <form onSubmit={handleSetNewPassword}>
+              <div className="cacao-auth-field">
+                <label className="cacao-auth-label" htmlFor="new-password">
+                  New Password
+                </label>
+                <input
+                  id="new-password"
+                  type="password"
+                  autoComplete="new-password"
+                  className="cacao-auth-input"
+                  placeholder="Enter new password"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  required
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={isBusy}
+                className="cacao-auth-submit-btn"
+              >
+                {isBusy ? "Updating..." : "Set New Password"}
               </button>
             </form>
           ) : mode === "forgot" ? (
@@ -318,10 +519,10 @@ function AuthForm() {
 
               <button
                 type="submit"
-                disabled={loading}
+                disabled={isBusy}
                 className="cacao-auth-submit-btn"
               >
-                {loading ? "Sending..." : "Send Reset Code"}
+                {isBusy ? "Sending..." : "Send Reset Code"}
               </button>
 
               <div className="cacao-auth-divider">
@@ -334,6 +535,7 @@ function AuthForm() {
                 onClick={() => {
                   setMode("signin");
                   setError(null);
+                  setSuccessMessage(null);
                 }}
               >
                 Back to Sign in
@@ -372,6 +574,7 @@ function AuthForm() {
                       onClick={() => {
                         setMode("forgot");
                         setError(null);
+                        setSuccessMessage(null);
                       }}
                     >
                       Forgot password?
@@ -439,13 +642,15 @@ function AuthForm() {
                 </div>
               )}
 
+              <div id="clerk-captcha" />
+
               {/* Primary action button */}
               <button
                 type="submit"
-                disabled={loading}
+                disabled={isBusy}
                 className="cacao-auth-submit-btn"
               >
-                {loading
+                {isBusy
                   ? mode === "signin"
                     ? "Signing in..."
                     : "Creating account..."
@@ -462,7 +667,7 @@ function AuthForm() {
               <button
                 type="button"
                 className="cacao-auth-google-btn"
-                disabled={loading || !isSignInLoaded}
+                disabled={isBusy || !isAuthLoaded}
                 onClick={handleGoogleSignIn}
               >
                 <svg aria-hidden="true" width="18" height="18" viewBox="0 0 48 48">
@@ -471,7 +676,7 @@ function AuthForm() {
                   <path fill="#FBBC05" d="M10.53 28.59A14.4 14.4 0 0 1 9.75 24c0-1.59.27-3.13.76-4.59l-7.98-6.19A23.9 23.9 0 0 0 0 24c0 3.87.93 7.52 2.56 10.78l7.97-6.19Z" />
                   <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.9-5.89l-7.62-5.91c-2.12 1.42-4.84 2.3-8.28 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48Z" />
                 </svg>
-                {loading ? "Connecting..." : "Continue with Google"}
+                {isBusy ? "Connecting..." : "Continue with Google"}
               </button>
 
               {/* Continue as guest button */}
@@ -490,6 +695,8 @@ function AuthForm() {
                       onClick={() => {
                         setMode("signup");
                         setError(null);
+                        setSuccessMessage(null);
+                        void signIn.reset();
                       }}
                     >
                       Create an account
@@ -504,6 +711,8 @@ function AuthForm() {
                       onClick={() => {
                         setMode("signin");
                         setError(null);
+                        setSuccessMessage(null);
+                        void signUp.reset();
                       }}
                     >
                       Sign in
