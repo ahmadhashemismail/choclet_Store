@@ -141,7 +141,7 @@ export default function AdminDashboard() {
             {error && <p className="admin-page__message admin-page__message--error" role="alert">{error}</p>}
             {loading ? <p className="admin-page__message">Loading store data...</p> : (
               <div className="admin-page__table-wrap">
-                <table className="admin-page__table">
+                <table className={`admin-page__table${isProductView ? " admin-page__table--products" : ""}`}>
                   {isProductView ? <>
                     <thead><tr><th scope="col">Product</th><th scope="col">Category</th><th scope="col">Price</th><th scope="col">Actions</th></tr></thead>
                     <tbody>
