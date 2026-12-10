@@ -1,7 +1,10 @@
 import {pool} from "@/lib/db"
 import {NextResponse} from "next/server"
+import { getAdminApiError } from "@/lib/auth/admin"
 
 export async function GET() {
+    const authError = await getAdminApiError();
+    if (authError) return authError;
 
     try {
         const res = await pool.query(

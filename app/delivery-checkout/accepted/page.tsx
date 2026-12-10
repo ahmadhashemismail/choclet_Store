@@ -1,22 +1,32 @@
 import { auth } from "@clerk/nextjs/server";
-import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { isDeliveryOrAdmin } from "@/lib/auth/admin";
+import { isAdminUser, isDeliveryOrAdmin } from "@/lib/auth/admin";
 import { getAuthState } from "@/lib/auth/getacountid";
-import { pool } from "@/lib/db";
-import type { CheckoutItem, checkout } from "@/lib/types/checkout";
 import { supabaseAdmin } from "@/utils/supabase/admin";
-import DelevaryLoader from "@/app/(component)/delevaryloader/page";
+import type { checkout } from "@/lib/types/checkout";
+import AdminPageHeader from "@/app/components/admin/AdminPageHeader";
+import {
+  AdminEmptyState,
+  AdminSkeleton,
+  AdminStat,
+} from "@/app/components/admin/AdminState";
+import Icon from "@/app/components/admin/Icon";
+import OperatorHeader from "@/app/components/admin/OperatorHeader";
+import OrderCard from "@/app/components/admin/OrderCard";
+import { money } from "@/app/components/admin/format";
 
 export default function AcceptedCheckoutsPage() {
   return (
     <Suspense
       fallback={
-        <main className="delivery-page">
-         <DelevaryLoader/>
-        </main>
+        <div className="adm-operator-page">
+          <OperatorHeader current="accepted" />
+          <main className="adm-page">
+            <AdminSkeleton rows={4} variant="cards" />
+          </main>
+        </div>
       }
     >
       <AcceptedCheckoutsContent />
@@ -27,10 +37,10 @@ export default function AcceptedCheckoutsPage() {
 async function AcceptedCheckoutsContent() {
   await auth.protect({ unauthenticatedUrl: "/auth" });
   if (!(await isDeliveryOrAdmin())) notFound();
+  const isAdmin = await isAdminUser();
 
   const { accountId } = await getAuthState();
   if (!accountId) notFound();
-
 
   const supabase = supabaseAdmin();
   const { data: deliveries, error: deliveriesError } = await supabase
@@ -68,143 +78,61 @@ async function AcceptedCheckoutsContent() {
     acceptedCheckouts = (data ?? []) as checkout[];
   }
 
+  const totalValue = acceptedCheckouts.reduce(
+    (total, order) => total + Number(order.price),
+    0,
+  );
+  const productLines = acceptedCheckouts.reduce(
+    (total, order) => total + (Array.isArray(order.items) ? order.items.length : 0),
+    0,
+  );
+
   return (
-    <main className="delivery-page customer-orders">
-      <header className="customer-orders__header">
-        <div className="customer-orders__heading">
-          <Link className="customer-orders__back" href="/delivery-checkout">
-            Back to delivery checkouts
-          </Link>
-          <p className="customer-orders__eyebrow">Delivery history</p>
-          <h1>My accepted checkouts</h1>
-        
+    <div className="adm-operator-page">
+      <OperatorHeader current="accepted" isAdmin={isAdmin} />
+      <main className="adm-page">
+        <AdminPageHeader
+          actions={
+            <Link className="adm-btn adm-btn--ghost" href="/delivery-checkout">
+              <Icon name="clipboard" size={16} />
+              Back to queue
+            </Link>
+          }
+          description="Every checkout you have claimed, with its customer, items, and total."
+          eyebrow="Delivery history"
+          title="Accepted deliveries"
+        />
+
+        <div className="adm-stats" aria-label="Accepted delivery summary">
+          <AdminStat icon="check-circle" label="Accepted orders" value={acceptedCheckouts.length} />
+          <AdminStat icon="package" label="Product lines" value={productLines} />
+          <AdminStat icon="tag" label="Total value" value={money(totalValue)} />
         </div>
-        <div className="customer-orders__summary">
-          <span>Accepted orders</span>
-          <strong>{acceptedCheckouts.length}</strong>
-        </div>
-      </header>
 
-      {!acceptedCheckouts.length ? (
-        <div className="customer-orders__empty">
-          <span aria-hidden="true" className="customer-orders__empty-mark">
-            Box
-          </span>
-          <h2>No accepted checkouts yet</h2>
-          <p>Checkouts you accept will appear here.</p>
-        </div>
-      ) : (
-        <section
-          aria-label="Accepted checkouts"
-          className="customer-orders__list"
-        >
-          {acceptedCheckouts.map((order) => {
-            const items: CheckoutItem[] = Array.isArray(order.items)
-              ? order.items
-              : [];
-            const orderDate = order.created_at
-              ? new Intl.DateTimeFormat("en-GB", {
-                  dateStyle: "medium",
-                  timeStyle: "short",
-                }).format(new Date(order.created_at))
-              : "Date unavailable";
-
-            return (
-              <article className="customer-order" key={order.id}>
-                <header className="customer-order__header">
-                  <div>
-                    <p className="customer-orders__eyebrow">Checkout</p>
-                    <h2>#{order.id}</h2>
-                  </div>
-                  <div className="customer-order__status-and-date">
-                    <span className="customer-order__status is-accepted">
-                      Accepted
-                    </span>
-                    <time
-                      className="customer-order__date"
-                      dateTime={order.created_at ?? undefined}
-                    >
-                      {orderDate}
-                    </time>
-                  </div>
-                </header>
-
-                <div className="customer-order__details">
-                  <div>
-                    <span>Customer</span>
-                    <strong>{order.user_Name}</strong>
-                  </div>
-                  <div>
-                    <span>Phone</span>
-                    <strong>{order.phone_Number}</strong>
-                  </div>
-                  <div>
-                    <span>Products</span>
-                    <strong>{items.length}</strong>
-                  </div>
-                </div>
-
-                {items.length ? (
-                  <div className="customer-order__products">
-                    <h3>Order items</h3>
-                    <ul className="customer-order__items">
-                      {items.map((item) => (
-                        <li
-                          className="customer-order-item"
-                          key={item.product_id}
-                        >
-                          <div className="customer-order-item__image">
-                            {item.image_url ? (
-                              <Image
-                                alt={item.name}
-                                fill
-                                sizes="(max-width: 480px) 64px, 84px"
-                                src={item.image_url}
-                                style={{ objectFit: "cover" }}
-                                unoptimized
-                              />
-                            ) : (
-                              <span
-                                aria-label={`${item.name} image unavailable`}
-                                role="img"
-                              >
-                                {item.name.charAt(0).toUpperCase() || "?"}
-                              </span>
-                            )}
-                          </div>
-                          <div className="customer-order-item__info">
-                            <h4>{item.name}</h4>
-                            <p>
-                              {item.quantity} x $
-                              {Number(item.unit_price).toFixed(2)}
-                            </p>
-                          </div>
-                          <strong className="customer-order-item__total">
-                            $
-                            {(
-                              Number(item.unit_price) * Number(item.quantity)
-                            ).toFixed(2)}
-                          </strong>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ) : (
-                  <p className="customer-order__legacy-note">
-                    Product images and details are unavailable for this
-                    checkout.
-                  </p>
-                )}
-
-                <footer className="customer-order__footer">
-                  <span>Checkout total</span>
-                  <strong>${Number(order.price).toFixed(2)}</strong>
-                </footer>
-              </article>
-            );
-          })}
-        </section>
-      )}
-    </main>
+        {!acceptedCheckouts.length ? (
+          <AdminEmptyState
+            description="Checkouts you accept from the delivery queue will appear here."
+            icon="box"
+            title="No accepted deliveries yet"
+            action={
+              <Link className="adm-btn adm-btn--primary" href="/delivery-checkout">
+                Open delivery queue
+              </Link>
+            }
+          />
+        ) : (
+          <section aria-label="Accepted deliveries" className="adm-orders">
+            {acceptedCheckouts.map((order) => (
+              <OrderCard
+                eyebrow="Checkout"
+                key={order.id}
+                order={order}
+                status="accepted"
+              />
+            ))}
+          </section>
+        )}
+      </main>
+    </div>
   );
 }

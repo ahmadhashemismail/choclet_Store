@@ -1,6 +1,10 @@
 import { pool } from "@/lib/db";
+import { getAdminApiError } from "@/lib/auth/admin";
 import { NextResponse } from "next/server";
 export async function GET(request: Request) {
+  const authError = await getAdminApiError();
+  if (authError) return authError;
+
   try {
     const accountId = Number(new URL(request.url).searchParams.get("accountId"));
 

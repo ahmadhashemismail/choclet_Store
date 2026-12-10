@@ -6,7 +6,8 @@ import { getAuthState } from "@/lib/auth/getacountid";
 import { pool } from "@/lib/db";
 import { supabaseAdmin } from "@/utils/supabase/admin";
 import DeliveryDetails from "./DeliveryDetails";
-import DelevaryLoader from "@/app/(component)/delevaryloader/page";
+import { AdminSkeleton } from "@/app/components/admin/AdminState";
+import Icon from "@/app/components/admin/Icon";
 
 type DeliveryPageProps = {
   params: Promise<{ id: string }>;
@@ -56,20 +57,26 @@ async function DeliveryContent({ params }: DeliveryPageProps) {
   return <DeliveryDetails delivery={delivery} checkout={checkout} />;
 }
 
+function DeliverySkeleton() {
+  return (
+    <div className="adm-detail-loading">
+      <div className="adm-skeleton__bars">
+        <span className="adm-skeleton__bar adm-skeleton__bar--wide" />
+        <span className="adm-skeleton__bar" />
+      </div>
+      <AdminSkeleton rows={3} variant="list" />
+    </div>
+  );
+}
+
 export default function DeliveryPage({ params }: DeliveryPageProps) {
   return (
-    <main className="delivery-page">
-      <header className="delivery-page__header">
-        <div>
-          <Link href="/admin/delivery">Back to deliveries</Link>
-          <p>Delivery details</p>
-        </div>
-      </header>
-      <Suspense
-        fallback={
-         <DelevaryLoader/>
-        }
-      >
+    <main className="adm-page">
+      <Link className="adm-back" href="/admin/delivery">
+        <Icon name="arrow-left" size={15} />
+        Back to deliveries
+      </Link>
+      <Suspense fallback={<DeliverySkeleton />}>
         <DeliveryContent params={params} />
       </Suspense>
     </main>
