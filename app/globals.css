@@ -6602,3 +6602,63 @@ body::before {
   background-color: transparent;
   background-image: none;
 }
+
+/* Warm, high-contrast type colors over the chocolate photo. */
+.storefront,
+.favorite-page,
+.product-detail,
+.cart-page,
+.customer-orders {
+  color: #fff4e5;
+}
+
+.storefront__eyebrow,
+.storefront__group-title,
+.favorite-page__heading .storefront__eyebrow,
+.product-detail__category {
+  color: #efc58f;
+}
+
+.storefront__section-heading--light h2,
+.favorite-page__heading h1,
+.cart-list__heading h1,
+.product-detail__breadcrumb,
+.related-products__heading h2 {
+  color: #fff8ef;
+  text-shadow: 0 2px 12px rgb(36 17 11 / 62%);
+}
+
+.storefront__section-heading--light p,
+.favorite-page__heading p,
+.cart-list__count,
+.product-detail__breadcrumb a {
+  color: #f0ddc7;
+}
+
+.product-cart,
+.product-detail__info,
+.cart-line,
+.cart-empty,
+.customer-orders__header,
+.customer-order,
+.customer-orders__empty,
+.cacao-auth-card {
+  color: #382219;
+}
+
+.product-cart__name,
+.product-cart__price,
+.product-detail__info h1,
+.product-detail__price,
+.cart-line__details h3,
+.cart-line__price,
+.customer-order h2,
+.customer-order h3 {
+  color: #382219;
+}
+
+.cart-summary,
+.cart-summary h2,
+.cart-summary__total {
+  color: #fff4e5;
+}
