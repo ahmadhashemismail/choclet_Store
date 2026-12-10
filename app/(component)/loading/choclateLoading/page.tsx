@@ -14,6 +14,13 @@ export default function ChoclateLoading() {
       role="status"
       aria-live="polite"
       className="flex min-h-screen flex-col items-center justify-center gap-10  px-6 py-12 text-[#FAF3EA]"
+      style={{
+        backgroundImage:
+          "linear-gradient(180deg, rgba(35, 17, 12, 0.4), rgba(35, 17, 12, 0.74)), url('/chocletstorebackground.jpg')",
+        backgroundPosition: "center",
+        backgroundRepeat: "no-repeat",
+        backgroundSize: "cover",
+      }}
     >
       <style>{`
         @keyframes cacaoFill {

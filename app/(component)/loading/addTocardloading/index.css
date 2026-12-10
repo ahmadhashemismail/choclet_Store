@@ -3,18 +3,24 @@
   width: 24px;
   height: 24px;
   border-radius: 10px;
+  border: 1px solid rgba(237, 202, 140, 0.55);
+  background-image:
+    linear-gradient(rgba(35, 17, 12, 0.48), rgba(35, 17, 12, 0.7)),
+    url("/chocletstorebackground.jpg");
+  background-position: center;
+  background-size: cover;
 }
 
 .loader div {
   width: 8%;
   height: 24%;
-  background: rgb(29, 28, 28);
+  background: #f0c986;
   position: absolute;
   left: 50%;
   top: 30%;
   opacity: 0;
   border-radius: 50px;
-  box-shadow: 0 0 3px rgba(0,0,0,0.2);
+  box-shadow: 0 0 3px rgba(0,0,0,0.32);
   animation: fade458 1s linear infinite;
 }
 

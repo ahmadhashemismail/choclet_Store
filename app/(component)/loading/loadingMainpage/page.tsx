@@ -16,9 +16,15 @@ export default function Mainpageloading() {
       aria-live="polite"
       style={{
         minHeight: "100vh",
+        width: "100%",
         boxSizing: "border-box",
         padding: "48px 24px",
         color: " #a36649",
+        backgroundImage:
+          "linear-gradient(180deg, rgba(35, 17, 12, 0.38), rgba(35, 17, 12, 0.72)), url('/chocletstorebackground.jpg')",
+        backgroundPosition: "center",
+        backgroundRepeat: "no-repeat",
+        backgroundSize: "cover",
         fontFamily: "Inter, system-ui, -apple-system, Segoe UI, sans-serif",
         display: "flex",
         flexDirection: "column",
