@@ -1,9 +1,10 @@
-export default function  ProductChocolateArt() {
+import { ShoppingBagIcon } from "@/app/(component)/Icons";
+
+export default function ProductChocolateArt() {
   return (
-    <span className="chocolate-art chocolate-art--0" aria-hidden="true">
-      <span className="chocolate-art__piece chocolate-art__piece--one" />
-      <span className="chocolate-art__piece chocolate-art__piece--two" />
-      <span className="chocolate-art__piece chocolate-art__piece--three" />
+    <span className="cacao-missing-image" aria-hidden="true">
+      <ShoppingBagIcon size={22} />
+      <small>CACAO</small>
     </span>
   );
 }

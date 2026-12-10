@@ -19,13 +19,10 @@ export default function Mainpageloading() {
         width: "100%",
         boxSizing: "border-box",
         padding: "48px 24px",
-        color: " #a36649",
-        backgroundImage:
-          "linear-gradient(180deg, rgba(35, 17, 12, 0.38), rgba(35, 17, 12, 0.72)), url('/chocletstorebackground.jpg')",
-        backgroundPosition: "center",
-        backgroundRepeat: "no-repeat",
-        backgroundSize: "cover",
-        fontFamily: "Inter, system-ui, -apple-system, Segoe UI, sans-serif",
+        color: "#FFF8EC",
+        background:
+          "radial-gradient(ellipse at 50% 25%, #3A211A 0%, #21120E 72%)",
+        fontFamily: "var(--font-body), system-ui, sans-serif",
         display: "flex",
         flexDirection: "column",
         alignItems: "center",

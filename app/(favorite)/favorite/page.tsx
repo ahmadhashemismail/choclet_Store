@@ -1,209 +1,188 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import Image from "next/image";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import Header from "@/app/(component)/Header/page";
-import ProductChocolateArt from "@/app/(component)/ProductChocolateArt/page";
-import { AddProductToCart } from "@/app/fetchers/cart/fetchGetFromCard";
-import {
-  getFavoriteProduct,
-  removeFavoriteProduct,
-} from "@/app/fetchers/favorite/fetchFavoriteProduct";
-import { getProductById } from "@/app/fetchers/product/fetchgetproduct";
-import type { Product } from "@/lib/types/product";
-import ChoclateLoading from "@/app/(component)/loading/choclateLoading/page";
 import { useAuth } from "@clerk/nextjs";
-import { useRouter } from "next/navigation";
-import FavoriteButton from "@/app/(component)/favoriteIcon/page";
-import CartToast from "@/app/(component)/CartToast";
+import Header from "@/app/(component)/Header/page";
+import ProductCard from "@/app/(component)/ProductCard";
+import { HeartIcon, PlusIcon } from "@/app/(component)/Icons";
+import { useStorefront, type StorefrontProduct } from "@/app/(component)/StorefrontContext";
+import { addFavoriteProduct, removeFavoriteProduct } from "@/app/fetchers/favorite/fetchFavoriteProduct";
+import UndoToast from "@/app/components/UndoToast";
+import type { Product } from "@/lib/types/product";
+
+type MissingFavorite = { id: number; name: string; unavailable: true };
+
+function WishlistSkeleton() {
+  return <div className="wishlist-grid" aria-label="Loading wishlist" aria-busy="true">{Array.from({ length: 6 }, (_, index) => <div className="wishlist-skeleton" key={index}><span /><i /><i /><i /></div>)}</div>;
+}
+
+function MissingFavoriteCard({ item, onRemove }: { item: MissingFavorite; onRemove: () => void }) {
+  return (
+    <article className="product-cart product-cart--unavailable">
+      <div className="product-cart__media">
+        <div className="product-cart__image wishlist-missing-image"><span>{item.name[0]}</span></div>
+        <button className="wishlist-heart" type="button" aria-label={`Remove ${item.name} from wishlist`} onClick={onRemove}><HeartIcon size={20} filled /></button>
+        <span className="product-cart__badge">No longer available</span>
+      </div>
+      <div className="product-cart__details">
+        <p className="product-cart__category">Saved item</p>
+        <h4 className="product-cart__title-wrap"><span className="product-cart__name">{item.name}</span></h4>
+        <div className="product-cart__purchase"><p className="product-cart__price">No longer available</p><button className="product-cart__cart-button" type="button" disabled aria-label="Product unavailable"><PlusIcon size={22} /></button></div>
+      </div>
+    </article>
+  );
+}
+
 export default function FavoritePage() {
   const { isLoaded, isSignedIn } = useAuth();
-  const router = useRouter();
-  const [products, setProducts] = useState<Product[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const {
+    addToBag, favoriteProductIds, setFavoriteLocal, toggleFavorite,
+    refreshFavorites, refreshBag, catalogProducts, catalogLoading, catalogError,
+    favoritesLoading, favoritesError,
+  } = useStorefront();
+  const [pageError, setPageError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [removingProductId, setRemovingProductId] = useState<number | null>(
-    null,
-  );
   const [addingProductId, setAddingProductId] = useState<number | null>(null);
-  const [addedProductName, setAddedProductName] = useState<string | null>(null);
-  const dismissCartToast = useCallback(() => setAddedProductName(null), []);
+  const [addingAll, setAddingAll] = useState(false);
+  const [category, setCategory] = useState("All");
+  const [undo, setUndo] = useState<{ id: number; name: string } | null>(null);
+  const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  useEffect(() => {
-    let cancelled = false;
+  useEffect(() => () => { if (undoTimer.current) clearTimeout(undoTimer.current); }, []);
 
-    if (!isLoaded) return;
-    if (!isSignedIn) {
-      router.replace("/auth");
-      return;
+  const products = useMemo(() => {
+    const byId = new Map(catalogProducts.map((product) => [product.id, product]));
+    return Array.from(favoriteProductIds, (id) => byId.get(id) ?? ({
+      id, name: "No longer available", price: 0, description: "", category_id: null,
+      Category: null, image_url: null, quantity: 0, unavailable: true,
+    } as StorefrontProduct));
+  }, [catalogProducts, favoriteProductIds]);
+
+  const categories = useMemo(() => ["All", ...Array.from(new Set(products.map((product) => product.Category?.name).filter((name): name is string => Boolean(name))))], [products]);
+  const filteredProducts = category === "All" ? products : products.filter((product) => product.Category?.name === category);
+  const availableProducts = products.filter((product) => !product.unavailable && product.in_stock !== false && !(typeof product.stock === "number" && product.stock <= 0) && !(typeof product.quantity === "number" && product.quantity <= 0));
+
+  async function retry() {
+    setPageError(null);
+    try { await Promise.all([refreshBag(), refreshFavorites()]); }
+    catch (err) { setPageError(err instanceof Error ? err.message : "Could not load your wishlist."); }
+  }
+
+  async function removeFavorite(id: number, name: string) {
+    setActionError(null);
+    const wasSaved = favoriteProductIds.has(id);
+    setFavoriteLocal(id, false);
+    try {
+      await removeFavoriteProduct(id);
+      setUndo({ id, name });
+      if (undoTimer.current) clearTimeout(undoTimer.current);
+      undoTimer.current = setTimeout(() => setUndo(null), 6000);
+    } catch (err) {
+      setFavoriteLocal(id, wasSaved);
+      setActionError(err instanceof Error ? err.message : "Could not remove this favorite. Try again.");
     }
+  }
 
-    async function loadFavorites() {
-      try {
-        const favorites: { product_id: number }[] = await getFavoriteProduct();
-        const favoriteProducts = await Promise.all(
-          favorites.map(({ product_id }) => getProductById(product_id)),
-        );
-        if (!cancelled) setProducts(favoriteProducts);
-      } catch (loadError) {
-        if (!cancelled) {
-          setError(
-            loadError instanceof Error
-              ? loadError.message
-              : "Failed to load your favorites.",
-          );
-        }
-      } finally {
-        if (!cancelled) setLoading(false);
+  async function undoRemoval() {
+    if (!undo) return;
+    const item = undo;
+    setUndo(null);
+    if (undoTimer.current) clearTimeout(undoTimer.current);
+    try {
+      await addFavoriteProduct(item.id);
+      setFavoriteLocal(item.id, true);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Could not restore this favorite.");
+    }
+  }
+
+  async function handleToggle(product: Product, nextFavorite: boolean) {
+    if (nextFavorite) {
+      try { await toggleFavorite(product.id, true); }
+      catch (err) { setActionError(err instanceof Error ? err.message : "Could not save this favorite."); }
+    } else {
+      await removeFavorite(product.id, product.name);
+    }
+  }
+
+  async function addOne(product: Product): Promise<boolean> {
+    setAddingProductId(product.id);
+    setActionError(null);
+    try { await addToBag(product); return true; }
+    catch (err) { setActionError(err instanceof Error ? err.message : "Could not add this chocolate to your bag."); return false; }
+    finally { setAddingProductId(null); }
+  }
+
+  async function addAll() {
+    setAddingAll(true);
+    setActionError(null);
+    for (const product of availableProducts) {
+      try { await addToBag(product); }
+      catch (err) {
+        setActionError(err instanceof Error ? err.message : `Could not add ${product.name} to your bag.`);
+        break;
       }
     }
-
-    void loadFavorites();
-    return () => {
-      cancelled = true;
-    };
-  }, [isLoaded, isSignedIn, router]);
-
-  async function handleRemove(productId: number) {
-    setRemovingProductId(productId);
-    setActionError(null);
-    try {
-      await removeFavoriteProduct(productId);
-      setProducts((current) =>
-        current.filter((product) => product.id !== productId),
-      );
-    } catch (removeError) {
-      setActionError(
-        removeError instanceof Error
-          ? removeError.message
-          : "Failed to remove product from favorites.",
-      );
-    } finally {
-      setRemovingProductId(null);
-    }
+    setAddingAll(false);
   }
 
-  async function handleAddToCart(product: Product) {
-    const productId = product.id;
-    setAddingProductId(productId);
-    setActionError(null);
-    try {
-      await AddProductToCart(productId);
-      setAddedProductName(product.name);
-    } catch (addError) {
-      setActionError(
-        addError instanceof Error
-          ? addError.message
-          : "Failed to add product to cart.",
-      );
-    } finally {
-      setAddingProductId(null);
-    }
-  }
+  const loading = !isLoaded || catalogLoading || favoritesLoading;
 
   return (
-    <main className="storefront favorite-page">
+    <main className="storefront favorite-page cacao-wishlist-page">
       <Header />
-      <section
-        className="favorite-page__content"
-        aria-labelledby="favorite-title"
-      >
-        {actionError && (
-          <p className="storefront__error" role="alert">
-            {actionError}
-          </p>
-        )}
-        {loading ? (
-          <div className="favorite-page__message">
-            <ChoclateLoading />
+      <section className="favorite-page__content" aria-labelledby="favorite-title">
+        <header className="favorite-page__heading">
+          <p className="cacao-eyebrow">A collection of your own</p>
+          <h1 id="favorite-title">Your wishlist</h1>
+          <p>Saved chocolates, waiting for their moment.</p>
+        </header>
+
+        {!isLoaded ? <WishlistSkeleton /> : !isSignedIn ? (
+          <div className="favorite-page__empty">
+            <span className="favorite-page__empty-icon"><HeartIcon size={26} /></span>
+            <h2>Your saved collection awaits</h2>
+            <p>Sign in to keep your favorite chocolates close.</p>
+            <Link className="cacao-pill-btn cacao-pill-btn--primary" href="/auth">Sign in</Link>
           </div>
-        ) : error ? (
-          <p className="storefront__error" role="alert">
-            {error}
-          </p>
+        ) : loading ? <WishlistSkeleton /> : (pageError || catalogError || favoritesError) ? (
+          <div className="favorite-page__empty" role="alert"><h2>We couldn’t load your wishlist</h2><p>{pageError || catalogError || favoritesError}</p><button className="cacao-pill-btn cacao-pill-btn--primary" type="button" onClick={() => void retry()}>Try again</button></div>
         ) : products.length === 0 ? (
           <div className="favorite-page__empty">
-            <span aria-hidden="true">♡</span>
-            <h2>No favorites yet</h2>
-            <p>Save the chocolates you love and they’ll be waiting here.</p>
-            <Link
-              className="storefront__button storefront__button--dark"
-              href="/#shop"
-            >
-              Explore chocolates
-            </Link>
+            <svg className="wishlist-empty-art" viewBox="0 0 120 96" aria-hidden="true"><path d="M60 83 19 46C-3 25 27 3 45 20l15 14 15-14c18-17 48 5 26 26L60 83Z" fill="#D9A05B" /><path d="m29 42 16 10 13-16 14 18 18-8" fill="none" stroke="#FFF8EC" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            <h2>A little room for something lovely</h2>
+            <p>Tap a heart on any chocolate to save it here.</p>
+            <Link className="cacao-pill-btn cacao-pill-btn--primary" href="/#shop">Back to the shop</Link>
           </div>
         ) : (
-          <div className="favorite-page__products">
-            {products.map((product) => (
-              <article
-                className="product-cart favorite-product"
-                key={product.id}
-              >
-                <Link
-                  className="product-cart__image"
-                  href={`/${product.id}`}
-                  aria-label={`View ${product.name}`}
-                >
-                  {product.image_url ? (
-                    <Image
-                      className="product-cart__photo"
-                      src={product.image_url}
-                      alt={product.name}
-                      width={300}
-                      height={180}
-                      unoptimized
-                    />
-                  ) : (
-                    <ProductChocolateArt />
-                  )}
-                </Link>
-                <span className="favorite-product__remove">
-                  <FavoriteButton
-                    favorite
-                    disabled={removingProductId === product.id}
-                    onToggle={() => void handleRemove(product.id)}
-                  />
-                </span>
-                <div className="product-cart__details">
-                  <Link className="product-cart__name" href={`/${product.id}`}>
-                    {product.name}
-                  </Link>
-                  <p className="product-cart__category">
-                    Handcrafted chocolate
-                  </p>
-                  <div className="favorite-product__actions">
-                    <p className="product-cart__price">
-                      ${Number(product.price).toFixed(2)}
-                    </p>
-                    <button
-                      className="product-cart__cart-button"
-                      type="button"
-                      aria-label={`Add ${product.name} to cart`}
-                      disabled={addingProductId === product.id}
-                      onClick={() => void handleAddToCart(product)}
-                    >
-                      🛒
-                    </button>
-                  </div>
-                </div>
-              </article>
-            ))}
-          </div>
+          <>
+            <div className="wishlist-toolbar">
+              <p className="wishlist-count">{products.length} {products.length === 1 ? "saved chocolate" : "saved chocolates"}</p>
+              <div className="wishlist-categories" role="group" aria-label="Filter wishlist by category">
+                {categories.map((name) => <button key={name} type="button" className={category === name ? "is-active" : ""} aria-pressed={category === name} onClick={() => setCategory(name)}>{name}</button>)}
+              </div>
+              <button className="wishlist-add-all" type="button" disabled={!availableProducts.length || addingAll} onClick={() => void addAll()}><PlusIcon size={18} />{addingAll ? "Adding..." : "Add all available to bag"}</button>
+            </div>
+            {(actionError) && <p className="wishlist-action-error" role="alert">{actionError}</p>}
+            <div className="wishlist-grid">
+              {filteredProducts.map((product) => product.unavailable ? (
+                <MissingFavoriteCard key={product.id} item={{ id: product.id, name: product.name, unavailable: true }} onRemove={() => void removeFavorite(product.id, product.name)} />
+              ) : (
+                <ProductCard key={product.id} product={product} isFavorite isAdding={addingProductId === product.id || addingAll} onToggleFavorite={(target, next) => void handleToggle(target, next)} onAddToCart={addOne} />
+              ))}
+            </div>
+          </>
         )}
       </section>
-      <CartToast
-        productName={addedProductName}
-        onDismiss={dismissCartToast}
-      />
       <footer className="storefront__footer">
-        <span className="storefront__brand-mark" aria-hidden="true">
-          ✳
-        </span>
-        <p>Made with care, wrapped in chocolate.</p>
+        <div className="cacao-container storefront__footer-inner">
+          <div className="storefront__footer-brand"><strong>CACAO</strong><span>CHOCOLATE HOUSE</span></div>
+          <p className="storefront__footer-note">Small-batch chocolate crafted for unhurried moments.</p>
+          <div className="storefront__footer-links"><Link href="/#shop">Shop</Link><Link href="/cartPage">Bag</Link></div>
+        </div>
       </footer>
+      {undo && <UndoToast message={`${undo.name} removed from your wishlist.`} onUndo={() => void undoRemoval()} onDismiss={() => setUndo(null)} />}
     </main>
   );
 }

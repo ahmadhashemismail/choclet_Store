@@ -6,7 +6,7 @@ import { useAuth } from "@clerk/nextjs";
 import { useRouter } from "next/navigation";
 import Header from "@/app/(component)/Header/page";
 import { GetCartProduct } from "@/app/fetchers/cart/fetchGetFromCard";
-import { getProductById } from "@/app/fetchers/product/fetchgetproduct";
+import { getProduct } from "@/app/fetchers/product/fetchgetproduct";
 import { AddDeliverycheckout } from "@/app/fetchers/Supabase/checkout_user/fetchDelivery";
 import type { checkout } from "@/lib/types/checkout";
 import type { Product } from "@/lib/types/product";
@@ -44,12 +44,12 @@ export default function DeliveryCheckoutPage() {
     async function loadCart() {
       try {
         const rows: CartRow[] = await GetCartProduct();
-        const products = await Promise.all(
-          rows.map(async ({ product_id, quantity }) => ({
-            ...(await getProductById(product_id)),
-            quantity,
-          })),
-        );
+        const inventory = await getProduct();
+        const productsById = new Map(inventory.map((product) => [product.id, product]));
+        const products = rows.flatMap(({ product_id, quantity }) => {
+          const product = productsById.get(product_id);
+          return product ? [{ ...product, quantity }] : [];
+        });
 
         if (!cancelled) setCartItems(products);
       } catch (loadError) {
@@ -178,6 +178,7 @@ export default function DeliveryCheckoutPage() {
               <span>Total</span>
               <strong>${orderTotal.toFixed(2)}</strong>
             </div>
+            <p className="cart-summary__note">Estimated tax is calculated at 8% and may vary at checkout.</p>
             <button
               className="cart-button delivery-checkout__submit"
               disabled={saving || submitted}

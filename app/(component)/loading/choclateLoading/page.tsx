@@ -13,13 +13,10 @@ export default function ChoclateLoading() {
     <div
       role="status"
       aria-live="polite"
-      className="flex min-h-screen flex-col items-center justify-center gap-10  px-6 py-12 text-[#FAF3EA]"
+      className="flex min-h-screen flex-col items-center justify-center gap-10 px-6 py-12 text-[#FFF8EC]"
       style={{
-        backgroundImage:
-          "linear-gradient(180deg, rgba(35, 17, 12, 0.4), rgba(35, 17, 12, 0.74)), url('/chocletstorebackground.jpg')",
-        backgroundPosition: "center",
-        backgroundRepeat: "no-repeat",
-        backgroundSize: "cover",
+        background:
+          "radial-gradient(ellipse at 50% 25%, #3A211A 0%, #21120E 72%)",
       }}
     >
       <style>{`
