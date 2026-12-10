@@ -12,6 +12,7 @@ import Loading from "@/app/(component)/loading/page"
 import { useRef } from "react";
 import { useAuth } from "@clerk/nextjs";
 import { useRouter } from "next/navigation";
+import { getOrderTotals } from "@/lib/pricing";
 export default function CartItem() {
   const { isLoaded, isSignedIn } = useAuth();
   const router = useRouter();
@@ -27,8 +28,7 @@ export default function CartItem() {
     (total, item) => total + Number(item.price) * Number(item.quantity || 0),
     0,
   );
-  const estimatedTax = subtotal * 0.08;
-  const orderTotal = subtotal + estimatedTax;
+  const { estimatedTax, orderTotal } = getOrderTotals(subtotal);
 
   useEffect(() => {
     let cancelled = false;
@@ -79,7 +79,7 @@ async function changeQuantity(item: Product, quantity: number) {
     ),
   );
 
-  // Reset the 3-second timer for this product
+  // Reset the debounce timer for this product
   const existingTimer = quantityTimers.current.get(item.id);
   if (existingTimer) clearTimeout(existingTimer);
 
@@ -146,7 +146,7 @@ async function removeFromCart(item: Product) {
           </div>
 
           <div className="cart-shipping">
-            <p>You have free shipping</p>
+            <p>Free shipping on your order</p>
             <div className="cart-shipping__track" aria-hidden="true">
               <span />
             </div>
@@ -240,6 +240,10 @@ async function removeFromCart(item: Product) {
           <div className="cart-summary__row">
             <span>Subtotal</span>
             <strong>${subtotal.toFixed(2)}</strong>
+          </div>
+          <div className="cart-summary__row">
+            <span>Estimated tax</span>
+            <strong>${estimatedTax.toFixed(2)}</strong>
           </div>
           <div className="cart-summary__rule" />
           <div className="cart-summary__total">

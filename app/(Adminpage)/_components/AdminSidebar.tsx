@@ -6,9 +6,8 @@ import { usePathname } from "next/navigation";
 const navigation = [
   { label: "Users", href: "/admin/users", icon: "♙" },
   { label: "Delivery Checkout", href: "/delivery-checkout", icon: "▰" },
-  { label: "Deliveries", href: "/admin/delivery", icon: "▰" },
+  { label: "Deliveries", href: "/admin/delivery", icon: "▤" },
   { label: "Products", href: "/admin/dashboard", icon: "▣" },
-  { label: "Settings", href: "/admin/settings", icon: "☷" },
 ];
 
 export default function AdminSidebar() {

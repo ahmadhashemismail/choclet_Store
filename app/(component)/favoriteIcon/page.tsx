@@ -3,28 +3,29 @@
 // components/FavoriteButton.tsx
 // Next.js (App Router) + TypeScript + Tailwind.
 // Animated favorite (heart) button: pop, ring, and a burst of dots.
-// Usage: <FavoriteButton onChange={(isFav) => console.log(isFav)} />
+// Controlled: the parent owns the saved state and decides what a click does.
+// Usage: <FavoriteButton favorite={isFav} onToggle={(next) => save(next)} />
 
 import { useState } from "react";
 
 type Anim = "" | "fav-on" | "fav-off";
 
 type Props = {
-  defaultFavorite?: boolean;
-  onChange?: (isFavorite: boolean) => void;
+  favorite: boolean;
+  onToggle: (nextFavorite: boolean) => void;
+  disabled?: boolean;
 };
 
 const ANGLES = [0, 45, 90, 135, 180, 225, 270, 315];
 
-export default function FavoriteButton({ defaultFavorite = false, onChange }: Props) {
-  const [fav, setFav] = useState(defaultFavorite);
+export default function FavoriteButton({ favorite, onToggle, disabled = false }: Props) {
   const [anim, setAnim] = useState<Anim>("");
+  const fav = favorite;
 
   function toggle() {
     const next = !fav;
-    setFav(next);
     setAnim(next ? "fav-on" : "fav-off");
-    onChange?.(next);
+    onToggle(next);
   }
 
   return (
@@ -49,6 +50,7 @@ export default function FavoriteButton({ defaultFavorite = false, onChange }: Pr
       <button
         type="button"
         onClick={toggle}
+        disabled={disabled}
         aria-pressed={fav}
         aria-label={fav ? "Remove from favorites" : "Add to favorites"}
         className={`relative flex h-[35px] w-[35px] items-center justify-center rounded-full bg-[rgb(209, 139, 17)] ring-1 ring-inset ring-[#E6D6C3] transition-colors hover:bg-[#F6E9DA] focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-4 focus-visible:outline-[#E8A66B] ${

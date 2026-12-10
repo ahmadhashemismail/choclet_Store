@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import Header from "@/app/(component)/Header/page";
@@ -16,6 +16,7 @@ import ChoclateLoading from "@/app/(component)/loading/choclateLoading/page";
 import { useAuth } from "@clerk/nextjs";
 import { useRouter } from "next/navigation";
 import FavoriteButton from "@/app/(component)/favoriteIcon/page";
+import CartToast from "@/app/(component)/CartToast";
 export default function FavoritePage() {
   const { isLoaded, isSignedIn } = useAuth();
   const router = useRouter();
@@ -27,7 +28,8 @@ export default function FavoritePage() {
     null,
   );
   const [addingProductId, setAddingProductId] = useState<number | null>(null);
-  const [addedProductId, setAddedProductId] = useState<number | null>(null);
+  const [addedProductName, setAddedProductName] = useState<string | null>(null);
+  const dismissCartToast = useCallback(() => setAddedProductName(null), []);
 
   useEffect(() => {
     let cancelled = false;
@@ -83,12 +85,13 @@ export default function FavoritePage() {
     }
   }
 
-  async function handleAddToCart(productId: number) {
+  async function handleAddToCart(product: Product) {
+    const productId = product.id;
     setAddingProductId(productId);
     setActionError(null);
     try {
       await AddProductToCart(productId);
-      setAddedProductId(productId);
+      setAddedProductName(product.name);
     } catch (addError) {
       setActionError(
         addError instanceof Error
@@ -157,13 +160,12 @@ export default function FavoritePage() {
                     <ProductChocolateArt />
                   )}
                 </Link>
-                <span
-                  className="favorite-product__remove"
-                  aria-label={`Remove ${product.name} from favorites`}
-                  title="Remove from favorites"
-                  onClick={() => void handleRemove(product.id)}
-                >
-                  <FavoriteButton />
+                <span className="favorite-product__remove">
+                  <FavoriteButton
+                    favorite
+                    disabled={removingProductId === product.id}
+                    onToggle={() => void handleRemove(product.id)}
+                  />
                 </span>
                 <div className="product-cart__details">
                   <Link className="product-cart__name" href={`/${product.id}`}>
@@ -181,9 +183,9 @@ export default function FavoritePage() {
                       type="button"
                       aria-label={`Add ${product.name} to cart`}
                       disabled={addingProductId === product.id}
-                      onClick={() => void handleAddToCart(product.id)}
+                      onClick={() => void handleAddToCart(product)}
                     >
-                      {addedProductId === product.id ? "✓" : "🛒"}
+                      🛒
                     </button>
                   </div>
                 </div>
@@ -192,6 +194,10 @@ export default function FavoritePage() {
           </div>
         )}
       </section>
+      <CartToast
+        productName={addedProductName}
+        onDismiss={dismissCartToast}
+      />
       <footer className="storefront__footer">
         <span className="storefront__brand-mark" aria-hidden="true">
           ✳
