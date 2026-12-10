@@ -11,6 +11,7 @@ import { AddDeliverycheckout } from "@/app/fetchers/Supabase/checkout_user/fetch
 import type { checkout } from "@/lib/types/checkout";
 import type { Product } from "@/lib/types/product";
 import DelevaryLoader from "@/app/(component)/delevaryloader/page";
+import { getOrderTotals } from "@/lib/pricing";
 
 type CartRow = { product_id: number; quantity: number };
 
@@ -29,7 +30,7 @@ export default function DeliveryCheckoutPage() {
     (total, item) => total + Number(item.price) * Number(item.quantity || 0),
     0,
   );
-  const orderTotal = subtotal 
+  const { estimatedTax, orderTotal } = getOrderTotals(subtotal);
 
   useEffect(() => {
     let cancelled = false;
@@ -150,8 +151,11 @@ export default function DeliveryCheckoutPage() {
                 </p>
               )}
               {submitted && (
-                <p className="delivery-checkout__success">
-                  Delivery details saved.
+                <p className="delivery-checkout__success" role="status">
+                  Delivery details saved. Thank you!{" "}
+                  <Link className="cart-line__link" href="/">
+                    Back to the shop
+                  </Link>
                 </p>
               )}
             </form>
@@ -161,6 +165,14 @@ export default function DeliveryCheckoutPage() {
         {!loading && cartItems.length > 0 && (
           <aside className="cart-summary cart-summary--open" aria-label="Order total">
             <h2>Checkout Order</h2>
+            <div className="cart-summary__row">
+              <span>Subtotal</span>
+              <strong>${subtotal.toFixed(2)}</strong>
+            </div>
+            <div className="cart-summary__row">
+              <span>Estimated tax</span>
+              <strong>${estimatedTax.toFixed(2)}</strong>
+            </div>
             <div className="cart-summary__rule" />
             <div className="cart-summary__total">
               <span>Total</span>

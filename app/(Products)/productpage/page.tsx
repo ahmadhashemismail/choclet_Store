@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { GetCategory } from "@/app/fetchers/category/fetchgetcategory";
@@ -9,13 +9,17 @@ import type { Category } from "@/lib/types/category";
 import { getProduct } from "../../fetchers/product/fetchgetproduct";
 import { AddProductToCart } from "@/app/fetchers/cart/fetchGetFromCard";
 import ProductGridSkeleton from "@/app/(component)/ProductGridSkeleton/page";
-import CreateCategory from "@/app/(Products)/createCategory/page";
 import Header from "@/app/(component)/Header/page";
 import AddToCartloading from "@/app/(component)/loading/addTocardloading/page";
 import Mainpageloading from "@/app/(component)/loading/loadingMainpage/page";
 import FavoriteButton from "@/app/(component)/favoriteIcon/page";
 import { useAuth } from "@clerk/nextjs";
-import { addFavoriteProduct } from "@/app/fetchers/favorite/fetchFavoriteProduct";
+import CartToast from "@/app/(component)/CartToast";
+import {
+  addFavoriteProduct,
+  getFavoriteProduct,
+  removeFavoriteProduct,
+} from "@/app/fetchers/favorite/fetchFavoriteProduct";
 import { useRouter } from "next/navigation";
 type ProductGroup = {
   key: string;
@@ -36,8 +40,6 @@ function ChocolateArt({ variant = 0 }: { variant?: number }) {
   );
 }
 
-<ProductGridSkeleton />;
-
 export default function Product() {
   const { isLoaded, isSignedIn } = useAuth();
   const [products, setProducts] = useState<Product[]>([]);
@@ -47,31 +49,11 @@ export default function Product() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [categoryError, setCategoryError] = useState<string | null>(null);
-  const [categoryMessage, setCategoryMessage] = useState<string | null>(null);
-  const [productMessage, setProductMessage] = useState<string | null>(null);
-  const [savingCategory, setSavingCategory] = useState(false);
-  const [savingProduct, setSavingProduct] = useState(false);
   const [addingProductId, setAddingProductId] = useState<number | null>(null);
-  const [addedProductId, setAddedProductId] = useState<number | null>(null);
+  const [addedProductName, setAddedProductName] = useState<string | null>(null);
+  const dismissCartToast = useCallback(() => setAddedProductName(null), []);
   const [carouselTurn, setCarouselTurn] = useState(0);
-  const productFormRef = useRef<HTMLFormElement>(null);
-  const categoryFormRef = useRef<HTMLFormElement>(null);
   const router = useRouter();
-
-  async function loadCategories() {
-    try {
-      const result = await GetCategory();
-      setCategories(Array.isArray(result) ? result : []);
-      setCategoryError(null);
-    } catch (loadError) {
-      setCategoryError(
-        loadError instanceof Error
-          ? loadError.message
-          : "Failed to load categories.",
-      );
-    }
-  }
 
   useEffect(() => {
     let cancelled = false;
@@ -98,26 +80,41 @@ export default function Product() {
       .then((result) => {
         if (!cancelled) setCategories(Array.isArray(result) ? result : []);
       })
-      .catch((loadError: unknown) => {
-        if (!cancelled) {
-          setCategoryError(
-            loadError instanceof Error
-              ? loadError.message
-              : "Failed to load categories.",
-          );
-        }
+      .catch(() => {
+        // Categories are optional; products still render with a default group name.
       });
     return () => {
       cancelled = true;
     };
   }, []);
 
+  useEffect(() => {
+    if (!isLoaded || !isSignedIn) return;
+
+    let cancelled = false;
+    getFavoriteProduct()
+      .then((favorites: { product_id: number }[]) => {
+        if (!cancelled) {
+          setFavoriteProductIds(
+            new Set(favorites.map(({ product_id }) => product_id)),
+          );
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setFavoriteProductIds(new Set());
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isLoaded, isSignedIn]);
+
   async function handleAddToCart(product: Product) {
     setAddingProductId(product.id);
     setError(null);
     try {
       await AddProductToCart(product.id);
-      setAddedProductId(product.id);
+      setAddedProductName(product.name);
     } catch (addError) {
       setError(
         addError instanceof Error
@@ -128,14 +125,29 @@ export default function Product() {
       setAddingProductId(null);
     }
   }
-  async function handleAddToFavorite(product: Product) {
+  async function handleToggleFavorite(product: Product, nextFavorite: boolean) {
+    if (!isSignedIn) {
+      router.replace("/auth");
+      return;
+    }
+
+    const updateLocal = (favorite: boolean) =>
+      setFavoriteProductIds((current) => {
+        const next = new Set(current);
+        if (favorite) next.add(product.id);
+        else next.delete(product.id);
+        return next;
+      });
+
+    updateLocal(nextFavorite);
     try {
-      await addFavoriteProduct(product.id);
-    } catch (error) {
+      if (nextFavorite) await addFavoriteProduct(product.id);
+      else await removeFavoriteProduct(product.id);
+    } catch {
+      updateLocal(!nextFavorite);
       setError(
-        "can't add this product to favorite please try again or contact support",
+        "We couldn't update your favorites. Please try again or contact support.",
       );
-      console.log("falied to add to favorite page");
     }
   }
 
@@ -166,13 +178,13 @@ export default function Product() {
 
   return (
     <main className="storefront" id="top">
+      <Header />
       {loading ? (
         <div className="storefront__experience-message">
           <Mainpageloading />
         </div>
       ) : (
         <>
-          <Header />
           <section className="storefront__experience" id="favorites">
             <div className="storefront__experience-heading">
               <p>Small batch · Thoughtfully made</p>
@@ -314,16 +326,14 @@ export default function Product() {
                 <div className="storefront__products">
                   {group.items.map((product, index) => (
                     <article className="product-cart" key={product.id}>
-                        <span
-              className="favorite-product__remove"
-              onClick={() =>
-                !isSignedIn
-                  ? router.replace("/auth")
-                  : handleAddToFavorite(product)
-              }
-            >
-              <FavoriteButton />
-            </span>
+                      <span className="favorite-product__remove">
+                        <FavoriteButton
+                          favorite={isSignedIn === true && favoriteProductIds.has(product.id)}
+                          onToggle={(next) =>
+                            void handleToggleFavorite(product, next)
+                          }
+                        />
+                      </span>
                       <Link
                         className="product-cart__image"
                         href={`/${product.id}`}
@@ -363,16 +373,8 @@ export default function Product() {
                               className="product-cart__cart-button"
                               type="button"
                               disabled={addingProductId === product.id}
-                              aria-label={
-                                addedProductId === product.id
-                                  ? `${product.name} added to cart`
-                                  : `Add ${product.name} to cart`
-                              }
-                              title={
-                                addedProductId === product.id
-                                  ? "Added to cart"
-                                  : "Add to cart"
-                              }
+                              aria-label={`Add ${product.name} to cart`}
+                              title="Add to cart"
                               onClick={() => void handleAddToCart(product)}
                             >
                               <span aria-hidden="true">
@@ -395,6 +397,11 @@ export default function Product() {
           </div>
         )}
       </section>
+
+      <CartToast
+        productName={addedProductName}
+        onDismiss={dismissCartToast}
+      />
 
       <footer className="storefront__footer">
         <span className="storefront__brand-mark" aria-hidden="true">

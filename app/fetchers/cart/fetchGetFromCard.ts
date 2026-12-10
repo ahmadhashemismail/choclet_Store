@@ -9,11 +9,14 @@ export async function GetCartProduct() {
   return data;
 }
 
-export async function AddProductToCart(productId: number): Promise<void> {
+export async function AddProductToCart(
+  productId: number,
+  quantity = 1,
+): Promise<void> {
   const res = await fetch("/api/neon/cart/addItemsToCard", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ product_id: productId }),
+    body: JSON.stringify({ product_id: productId, quantity }),
   });
 
   const data = await res.json();

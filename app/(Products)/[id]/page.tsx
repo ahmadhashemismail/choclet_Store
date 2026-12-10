@@ -17,6 +17,7 @@ import { useAuth } from "@clerk/nextjs";
 import {
   addFavoriteProduct,
   getFavoriteProduct,
+  removeFavoriteProduct,
 } from "@/app/fetchers/favorite/fetchFavoriteProduct";
 import { useRouter } from "next/navigation";
 
@@ -32,6 +33,7 @@ export function ProductDetailsContent() {
   const [quantity, setQuantity] = useState(1);
   const [adding, setAdding] = useState(false);
   const [cartError, setCartError] = useState<string | null>(null);
+  const [favoriteError, setFavoriteError] = useState<string | null>(null);
   const [added, setAdded] = useState(false);
   const productId = Number(id);
   const invalidId = !Number.isInteger(productId) || productId <= 0;
@@ -90,10 +92,7 @@ export function ProductDetailsContent() {
   useEffect(() => {
     let cancelled = false;
     if (!isLoaded) return;
-    if (!isSignedIn || !product) {
-      if (!isSignedIn) setIsFavorite(false);
-      return;
-    }
+    if (!isSignedIn || !product) return;
 
     getFavoriteProduct()
       .then((favorites: { product_id: number }[]) => {
@@ -152,7 +151,7 @@ export function ProductDetailsContent() {
     setCartError(null);
     setAdded(false);
     try {
-      await AddProductToCart(product.id);
+      await AddProductToCart(product.id, quantity);
       setAdded(true);
     } catch (addError) {
       setCartError(
@@ -164,14 +163,23 @@ export function ProductDetailsContent() {
       setAdding(false);
     }
   }
-  async function handleAddToFavorite(product: Product) {
+  async function handleToggleFavorite(nextFavorite: boolean) {
+    if (!product) return;
+    if (!isSignedIn) {
+      router.replace("/auth");
+      return;
+    }
+
+    setFavoriteError(null);
+    setIsFavorite(nextFavorite);
     try {
-      await addFavoriteProduct(product.id);
-    } catch (favoriteError) {
-      setError(
-        "can't add this product to favorite please try again or contact support",
+      if (nextFavorite) await addFavoriteProduct(product.id);
+      else await removeFavoriteProduct(product.id);
+    } catch {
+      setIsFavorite(!nextFavorite);
+      setFavoriteError(
+        "We couldn't update your favorites. Please try again or contact support.",
       );
-      console.log("falied to add to favorite page", favoriteError);
     }
   }
 
@@ -224,9 +232,10 @@ export function ProductDetailsContent() {
                 type="button"
                 aria-label="Decrease quantity"
                 disabled={quantity <= 1}
-                onClick={() =>
-                  setQuantity((current) => Math.max(1, current - 1))
-                }
+                onClick={() => {
+                  setAdded(false);
+                  setQuantity((current) => Math.max(1, current - 1));
+                }}
               >
                 −
               </button>
@@ -234,7 +243,10 @@ export function ProductDetailsContent() {
               <button
                 type="button"
                 aria-label="Increase quantity"
-                onClick={() => setQuantity((current) => current + 1)}
+                onClick={() => {
+                  setAdded(false);
+                  setQuantity((current) => current + 1);
+                }}
               >
                 +
               </button>
@@ -246,23 +258,20 @@ export function ProductDetailsContent() {
               onClick={() => void handleAddToCart()}
             >
               {adding ? "Adding..." : added ? "Added to cart" : "Add to cart"}
-            </button>{" "}
-            <span
-              onClick={() =>
-                !isSignedIn
-                  ? router.replace("/auth")
-                  : handleAddToFavorite(product)
-              }
-            >
-              <FavoriteButton
-                defaultFavorite={isFavorite}
-                onChange={setIsFavorite}
-              />
-            </span>
+            </button>
+            <FavoriteButton
+              favorite={isSignedIn === true && isFavorite}
+              onToggle={(next) => void handleToggleFavorite(next)}
+            />
           </div>
           {cartError && (
             <p className="product-detail__cart-error" role="alert">
               {cartError}
+            </p>
+          )}
+          {favoriteError && (
+            <p className="product-detail__cart-error" role="alert">
+              {favoriteError}
             </p>
           )}
           <dl className="product-detail__facts">
