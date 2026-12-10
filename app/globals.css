@@ -6179,3 +6179,60 @@ main,
     margin-inline: 0;
   }
 }
+
+/* Make the cart delivery action stand out clearly against the dark summary. */
+.cart-page .cart-summary .cart-button {
+  display: flex;
+  width: 100%;
+  min-height: 52px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 20px;
+  border: 1px solid #e1b46f;
+  border-radius: 8px;
+  color: #2b1710 !important;
+  background: linear-gradient(135deg, #edca8c, #d7a45e);
+  box-shadow: 0 7px 16px rgb(8 4 3 / 18%);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: .08em;
+  text-decoration: none;
+  text-transform: uppercase;
+  transition: transform 180ms ease, box-shadow 180ms ease, background 180ms ease;
+}
+
+.cart-page .cart-summary .cart-button:hover:not(:disabled) {
+  border-color: #f0d49f;
+  background: linear-gradient(135deg, #f4d9a8, #e3b871);
+  box-shadow: 0 10px 20px rgb(8 4 3 / 24%);
+  transform: translateY(-2px);
+}
+
+.cart-page .cart-summary .cart-button:focus-visible,
+.cart-page .cart-footer > .cart-mobile-checkout:focus-visible {
+  outline: 3px solid #f4d9a8;
+  outline-offset: 3px;
+}
+
+.cart-page .cart-footer > .cart-mobile-checkout {
+  border: 1px solid #e1b46f;
+  color: #2b1710;
+  background: linear-gradient(135deg, #edca8c, #d7a45e);
+  box-shadow: 0 7px 16px rgb(8 4 3 / 18%);
+  font-weight: 800;
+  letter-spacing: .03em;
+  transition: transform 180ms ease, box-shadow 180ms ease, background 180ms ease;
+}
+
+.cart-page .cart-footer > .cart-mobile-checkout:hover {
+  background: linear-gradient(135deg, #f4d9a8, #e3b871);
+  box-shadow: 0 10px 20px rgb(8 4 3 / 24%);
+  transform: translateY(-2px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cart-page .cart-summary .cart-button,
+  .cart-page .cart-footer > .cart-mobile-checkout {
+    transition: none;
+  }
+}
