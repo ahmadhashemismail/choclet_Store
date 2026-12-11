@@ -253,6 +253,25 @@ body {
   }
 }
 
+/* Keep every nav action on one row on the smallest phones. */
+@media (max-width: 374px) {
+  .storefront__header-inner {
+    gap: 6px;
+    padding-inline: 12px;
+  }
+
+  .storefront__nav {
+    flex-wrap: nowrap;
+    column-gap: 0;
+    row-gap: 0;
+  }
+
+  .storefront__nav .storefront__icon-btn {
+    width: 40px;
+    min-width: 40px;
+  }
+}
+
 .storefront__icon-btn {
   position: relative;
   display: inline-flex;

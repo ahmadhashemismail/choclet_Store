@@ -7,12 +7,12 @@ import Authantication from "@/app/(component)/Auth/page";
 import { useStorefront } from "@/app/(component)/StorefrontContext";
 import {
   HeartIcon,
+  MailIcon,
   SearchIcon,
   ShoppingBagIcon,
 } from "@/app/(component)/Icons";
-
 export default function Header() {
-  const pathname = usePathname();
+  const pathname = usePathname()
   const router = useRouter();
   const { bagCount, favoriteCount, openBag, searchQuery, setSearchQuery } = useStorefront();
   const [searchOpen, setSearchOpen] = useState(false);
@@ -79,6 +79,14 @@ export default function Header() {
               </span>
             )}
           </button>
+          <Link
+            href="/contectUS"
+            className="storefront__icon-btn"
+            aria-label="Contact us"
+            title="Contact us"
+          >
+            <MailIcon size={22} />
+          </Link>
         </nav>
       </div>
 

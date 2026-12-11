@@ -23,23 +23,7 @@ import {
   PlusIcon,
 } from "@/app/(component)/Icons";
 
-const ACCORDIONS = [
-  {
-    id: "ingredients",
-    title: "Ingredients",
-    body: "[Placeholder ingredients: Roasted cacao beans, organic cane sugar, pure cocoa butter, and natural vanilla bean. Replace with product-specific ingredients.]",
-  },
-  {
-    id: "allergens",
-    title: "Allergens",
-    body: "[Placeholder allergens: Crafted in a kitchen that handles tree nuts, dairy, and soy. Replace with product-specific allergen notice.]",
-  },
-  {
-    id: "delivery",
-    title: "Delivery",
-    body: "[Placeholder delivery info: Prepared fresh and packed with temperature-conscious cushioning. Local delivery timing is confirmed at checkout.]",
-  },
-];
+
 
 export function ProductDetailsContent() {
   const { isSignedIn } = useAuth();
@@ -57,9 +41,7 @@ export function ProductDetailsContent() {
   const [cartError, setCartError] = useState<string | null>(null);
   const [favoriteError, setFavoriteError] = useState<string | null>(null);
   const [added, setAdded] = useState(false);
-  const [openAccordion, setOpenAccordion] = useState<string | null>(
-    "ingredients",
-  );
+  const [openAccordion, setOpenAccordion] = useState<Product | string | null>(null);
   const [showStickyBar, setShowStickyBar] = useState(false);
 
   const mainAddBtnRef = useRef<HTMLButtonElement>(null);
@@ -67,6 +49,23 @@ export function ProductDetailsContent() {
   const productId = Number(id);
   const invalidId = !Number.isInteger(productId) || productId <= 0;
 
+  const ACCORDIONS = [
+  {
+    id: "ingredients",
+    title: "Ingredients",
+    body: product?.description || "[Placeholder ingredients: Crafted with premium cocoa, sugar, and natural flavors. Replace with product-specific ingredient list.]",
+  },
+  {
+    id: "allergens",
+    title: "Allergens",
+    body: "[Placeholder allergens: Crafted in a kitchen that handles tree nuts, dairy, and soy. Replace with product-specific allergen notice.]",
+  },
+  {
+    id: "delivery",
+    title: "Delivery",
+    body: "[Placeholder delivery info: Prepared fresh and packed with temperature-conscious cushioning. Local delivery timing is confirmed at checkout.]",
+  },
+];
   useEffect(() => {
     if (invalidId) return;
 
@@ -229,7 +228,9 @@ export function ProductDetailsContent() {
     try {
       await toggleFavorite(related.id, nextFavorite);
     } catch {
-      setFavoriteError("We couldn't update your wishlist. Please try again or contact support.");
+      setFavoriteError(
+        "We couldn't update your wishlist. Please try again or contact support.",
+      );
     }
   }
 
@@ -269,7 +270,9 @@ export function ProductDetailsContent() {
 
             <div className="product-detail__visual-heart">
               <FavoriteButton
-                favorite={isSignedIn === true && favoriteProductIds.has(product.id)}
+                favorite={
+                  isSignedIn === true && favoriteProductIds.has(product.id)
+                }
                 onToggle={(next) => void handleToggleFavorite(next)}
               />
             </div>
@@ -278,7 +281,8 @@ export function ProductDetailsContent() {
           {/* Info Column (Sticky on Desktop) */}
           <div className="product-detail__info">
             <span className="product-detail__category">
-              {product.Category?.name || "Handcrafted chocolate"}
+              {product.Category?.name
+               || "Handcrafted chocolate"}
             </span>
 
             <h1>{product.name}</h1>
@@ -364,9 +368,7 @@ export function ProductDetailsContent() {
                       className="product-detail__accordion-trigger"
                       aria-expanded={isOpen}
                       aria-controls={`panel-${item.id}`}
-                      onClick={() =>
-                        setOpenAccordion(isOpen ? null : item.id)
-                      }
+                      onClick={() => setOpenAccordion(isOpen ? null : item.id)}
                     >
                       <span>{item.title}</span>
                       <ChevronRightIcon size={22} />
@@ -407,20 +409,22 @@ export function ProductDetailsContent() {
               </p>
             ) : (
               <div className="cacao-grid-4">
-                {(product.category_id ? relatedProducts : []).map((relatedProduct) => (
-                  <ProductCard
-                    key={relatedProduct.id}
-                    product={relatedProduct}
-                    categoryName={product.Category?.name}
-                    isFavorite={
-                      isSignedIn === true &&
-                      favoriteProductIds.has(relatedProduct.id)
-                    }
-                    isAdding={addingRelatedId === relatedProduct.id}
-                    onAddToCart={handleAddRelated}
-                    onToggleFavorite={handleToggleRelatedFavorite}
-                  />
-                ))}
+                {(product.category_id ? relatedProducts : []).map(
+                  (relatedProduct) => (
+                    <ProductCard
+                      key={relatedProduct.id}
+                      product={relatedProduct}
+                      categoryName={product.Category?.name}
+                      isFavorite={
+                        isSignedIn === true &&
+                        favoriteProductIds.has(relatedProduct.id)
+                      }
+                      isAdding={addingRelatedId === relatedProduct.id}
+                      onAddToCart={handleAddRelated}
+                      onToggleFavorite={handleToggleRelatedFavorite}
+                    />
+                  ),
+                )}
               </div>
             )}
           </section>
